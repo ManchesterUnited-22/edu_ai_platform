@@ -52,6 +52,7 @@ export async function reviewVerification({ track, documents }) {
   const safeFallback = fallback(track, documents);
   const extracted = [];
   for (const document of documents) {
+    if (document.kind === 'face_video') continue;
     const pages = await extractPages(document.mimeType, resolveUploadPath(document.filePath));
     extracted.push({
       kind: document.kind,

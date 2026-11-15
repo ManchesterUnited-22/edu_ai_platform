@@ -1,9 +1,9 @@
 import prisma from '../config/db.js';
 import { AppError } from '../utils/AppError.js';
 import { hashPassword, verifyPassword } from '../utils/hash.js';
-import { signAccessToken } from '../utils/jwt.js';
-import { signMfaToken, verifyMfaToken } from '../utils/jwt.js';
+import { signAccessToken, signMfaToken, verifyMfaToken } from '../utils/jwt.js';
 import { reviewTeacherProfile } from '../services/teacherVerification.js';
+import { approveChallenge, consumeChallenge, createLoginChallenge, isTrustedDevice } from '../services/loginApproval.js';
 import {
   createMfaSetup,
   createRecoveryCodes,
@@ -16,7 +16,7 @@ import {
 export const publicUser = ({
   id, email, fullName, role, status, teacherType, verificationLevel,
   teacherBio, teacherSubjects, teacherExperienceYears, createdAt,
-  mfaEnabled,
+  mfaEnabled, institutionEmail,
 }) => ({
   id,
   email,
@@ -28,6 +28,7 @@ export const publicUser = ({
   teacherBio,
   teacherSubjects,
   teacherExperienceYears,
+  institutionEmail,
   mfaEnabled,
   createdAt,
 });
@@ -50,6 +51,7 @@ export const register = async (req, res, next) => {
     const {
       email, password, fullName, role = 'student', teacherType, inviteCode,
       teacherBio, teacherSubjects, teacherExperienceYears,
+      institutionEmail,
     } = req.body;
 
     // Nếu đặt TEACHER_INVITE_CODE trong .env thì đăng ký giáo viên phải nhập đúng mã
@@ -76,6 +78,7 @@ export const register = async (req, res, next) => {
         teacherBio: role === 'teacher' ? teacherBio : null,
         teacherSubjects: role === 'teacher' ? teacherSubjects : null,
         teacherExperienceYears: role === 'teacher' ? teacherExperienceYears : null,
+        institutionEmail: role === 'teacher' ? institutionEmail : null,
       },
     });
 
@@ -101,7 +104,7 @@ export const register = async (req, res, next) => {
     return res.status(201).json({
       user: publicUser(user),
       ...(role === 'teacher'
-        ? { mfaSetupRequired: true, mfaToken: signMfaToken(user, 'setup') }
+        ? { emailVerificationRequired: true }
         : { accessToken: signAccessToken(user) }),
     });
   } catch (error) {
@@ -111,7 +114,7 @@ export const register = async (req, res, next) => {
 
 export const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, trustedDeviceToken } = req.body;
     const user = await prisma.user.findUnique({ where: { email } });
 
     const passwordMatches = user && await verifyPassword(password, user.passwordHash);
@@ -161,11 +164,14 @@ export const login = async (req, res, next) => {
     }
 
     if (user.role === 'teacher') {
+      if (await isTrustedDevice(user.id, trustedDeviceToken)) {
+        return res.json({ user: publicUser(user), accessToken: signAccessToken(user), trustedDevice: true });
+      }
+      const challenge = await createLoginChallenge({ user, ...requestContext(req) });
       return res.json({
         user: publicUser(user),
-        ...(user.mfaEnabled
-          ? { mfaRequired: true, mfaToken: signMfaToken(user, 'login') }
-          : { mfaSetupRequired: true, mfaToken: signMfaToken(user, 'setup') }),
+        emailApprovalRequired: true,
+        challengeToken: challenge.challengeToken,
       });
     }
 
@@ -179,6 +185,39 @@ export const login = async (req, res, next) => {
 };
 
 export const me = (req, res) => res.json({ user: publicUser(req.user) });
+
+export const verifyEmailLogin = async (req, res, next) => {
+  try {
+    const result = await consumeChallenge({
+      token: req.body.challengeToken,
+      code: req.body.code,
+      rememberDevice: req.body.rememberDevice,
+      ...requestContext(req),
+    });
+    if (!result) throw new AppError('Yêu cầu chưa được chủ tài khoản cho phép hoặc mã OTP không đúng', 401, 'EMAIL_LOGIN_NOT_APPROVED');
+    return res.json({
+      user: publicUser(result.user),
+      accessToken: signAccessToken(result.user),
+      trustedDeviceToken: result.trustedDeviceToken,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const approveEmailLogin = async (req, res, next) => {
+  try {
+    if (!req.query.token || !['approve', 'reject'].includes(req.query.action)) {
+      throw new AppError('Liên kết xác nhận không hợp lệ', 400, 'INVALID_LOGIN_APPROVAL_LINK');
+    }
+    const approved = await approveChallenge(req.query.token, req.query.action);
+    if (!approved) return res.status(410).type('html').send('<h1>Liên kết đã hết hạn hoặc đã được sử dụng.</h1>');
+    const message = req.query.action === 'approve' ? 'Đã cho phép đăng nhập. Bạn có thể quay lại cửa sổ đăng nhập.' : 'Đã từ chối yêu cầu đăng nhập.';
+    return res.type('html').send(`<h1>${message}</h1>`);
+  } catch (error) {
+    return next(error);
+  }
+};
 
 const userFromMfaToken = async (token, purpose) => {
   let payload;

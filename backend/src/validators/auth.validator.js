@@ -12,6 +12,7 @@ export const registerSchema = z.object({
   teacherBio: z.string().trim().max(1000).optional(),
   teacherSubjects: z.string().trim().max(300).optional(),
   teacherExperienceYears: z.coerce.number().int().min(0).max(80).optional(),
+  institutionEmail: email.optional(),
   inviteCode: z.string().trim().max(100).optional(),
 }).refine((value) => value.role !== 'teacher' || Boolean(value.teacherType), {
   message: 'Vui lòng chọn loại hình giảng dạy',
@@ -21,6 +22,7 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
   email,
   password,
+  trustedDeviceToken: z.string().min(20).max(128).optional(),
 });
 
 export const mfaTokenSchema = z.object({
@@ -33,4 +35,15 @@ export const mfaCodeSchema = mfaTokenSchema.extend({
 
 export const verificationSchema = z.object({
   track: z.enum(['active_teacher', 'retired_teacher', 'teaching_student', 'new_graduate', 'language_teacher']),
+});
+
+export const emailLoginChallengeSchema = z.object({
+  challengeToken: z.string().min(40).max(128),
+  code: z.string().trim().length(6),
+  rememberDevice: z.boolean().default(true),
+});
+
+export const loginApprovalSchema = z.object({
+  token: z.string().min(40).max(128),
+  action: z.enum(['approve', 'reject']),
 });

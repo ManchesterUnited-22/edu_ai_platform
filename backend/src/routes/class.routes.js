@@ -9,6 +9,7 @@ import {
 } from '../controllers/class.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 import { requireRole } from '../middlewares/rbac.js';
+import { requireVerifiedTeacher } from '../middlewares/teacherVerification.js';
 import { validate } from '../middlewares/validate.js';
 import { createClassSchema, enrollmentSchema } from '../validators/class.validator.js';
 
@@ -21,12 +22,14 @@ router.get('/:classId', requireRole('teacher', 'student'), getClass);
 router.post(
   '/:classId/enrollments',
   requireRole('teacher'),
+  requireVerifiedTeacher,
   validate(enrollmentSchema),
   enrollStudent,
 );
 router.delete(
   '/:classId/enrollments/:studentId',
   requireRole('teacher'),
+  requireVerifiedTeacher,
   removeStudent,
 );
 

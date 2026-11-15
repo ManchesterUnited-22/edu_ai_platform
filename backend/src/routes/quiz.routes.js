@@ -19,6 +19,7 @@ import {
 import { authenticate } from '../middlewares/auth.js';
 import { requireClassMember, requireOwnedClass } from '../middlewares/classAccess.js';
 import { requireRole } from '../middlewares/rbac.js';
+import { requireVerifiedTeacher } from '../middlewares/teacherVerification.js';
 import { validate } from '../middlewares/validate.js';
 import {
   createQuizSchema,
@@ -42,8 +43,8 @@ router.post(
 router.get('/quizzes/:quizId', ...teacherOnly, detail);
 router.patch('/quizzes/:quizId', ...teacherOnly, validate(updateQuizSchema), update);
 router.post('/quizzes/:quizId/review', ...teacherOnly, review);
-router.post('/quizzes/:quizId/publish', ...teacherOnly, publish);
-router.post('/quizzes/:quizId/unpublish', ...teacherOnly, unpublish);
+router.post('/quizzes/:quizId/publish', ...teacherOnly, requireVerifiedTeacher, publish);
+router.post('/quizzes/:quizId/unpublish', ...teacherOnly, requireVerifiedTeacher, unpublish);
 router.delete('/quizzes/:quizId', ...teacherOnly, remove);
 router.get('/quizzes/:quizId/results', ...teacherOnly, results);
 

@@ -21,8 +21,8 @@ const upload = multer({
   storage,
   limits: { fileSize: Math.floor(env.MAX_UPLOAD_MB * 1024 * 1024), files: 1 },
   fileFilter: (req, file, cb) => {
-    if (!SUPPORTED_MIME_TYPES[file.mimetype]) {
-      return cb(new AppError('Chỉ hỗ trợ PDF, DOCX, PNG, JPG', 400, 'UNSUPPORTED_FILE_TYPE'));
+    if (!SUPPORTED_MIME_TYPES[file.mimetype] && !['video/mp4', 'video/webm', 'video/quicktime'].includes(file.mimetype)) {
+      return cb(new AppError('Chỉ hỗ trợ PDF, DOCX, PNG, JPG hoặc video MP4/WEBM/MOV', 400, 'UNSUPPORTED_FILE_TYPE'));
     }
     return cb(null, true);
   },

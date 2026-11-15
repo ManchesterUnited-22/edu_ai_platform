@@ -53,6 +53,7 @@ enum VerificationTrack {
 
 enum VerificationDocumentKind {
   identity
+  face_video
   teaching_credential
   employment_proof
   transcript
@@ -91,6 +92,14 @@ enum NotificationType {
   low_quiz
 }
 
+enum LoginChallengeStatus {
+  pending
+  approved
+  rejected
+  used
+  expired
+}
+
 // ───────── Người dùng & lớp học ─────────
 model User {
   id                     String            @id @default(uuid())
@@ -104,6 +113,7 @@ model User {
   teacherBio             String?
   teacherSubjects        String?
   teacherExperienceYears Int?
+  institutionEmail       String?
   mfaEnabled             Boolean           @default(false)
   mfaSecret              String?
   mfaPendingSecret       String?
@@ -128,23 +138,62 @@ model User {
   securityActors       SecurityEvent[]       @relation("SecurityActor")
   teacherVerifications TeacherVerification[]
   verificationReviews  TeacherVerification[] @relation("VerificationReviewer")
+  loginChallenges      LoginChallenge[]
+  trustedDevices       TrustedDevice[]
+}
+
+model LoginChallenge {
+  id            String                @id @default(uuid())
+  userId        String
+  tokenHash     String                @unique
+  codeHash      String
+  status        LoginChallengeStatus  @default(pending)
+  ipAddress     String?
+  userAgent     String?
+  deviceLabel   String?
+  expiresAt     DateTime
+  approvedAt    DateTime?
+  usedAt        DateTime?
+  createdAt     DateTime              @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+}
+
+model TrustedDevice {
+  id           String   @id @default(uuid())
+  userId       String
+  tokenHash    String   @unique
+  label        String?
+  ipAddress    String?
+  userAgent    String?
+  expiresAt    DateTime
+  lastSeenAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
 
 model TeacherVerification {
-  id          String             @id @default(uuid())
-  userId      String
-  track       VerificationTrack
-  status      VerificationStatus @default(draft)
-  aiScore     Int?
-  aiLabel     String?
-  aiReasons   Json?
-  aiSource    String?
-  submittedAt DateTime?
-  reviewedAt  DateTime?
-  reviewerId  String?
-  reviewNote  String?
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  id                 String             @id @default(uuid())
+  userId             String
+  track              VerificationTrack
+  status             VerificationStatus @default(draft)
+  aiScore            Int?
+  aiLabel            String?
+  aiReasons          Json?
+  aiSource           String?
+  submittedAt        DateTime?
+  reviewedAt         DateTime?
+  reviewerId         String?
+  reviewNote         String?
+  faceVideoConsentAt DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
 
   user      User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
   reviewer  User?                         @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
@@ -173,6 +222,7 @@ enum SecurityEventType {
   teacher_role_misuse
   pending_teacher_access
   teacher_ai_review
+  teacher_verification_document_view
 }
 
 model SecurityEvent {

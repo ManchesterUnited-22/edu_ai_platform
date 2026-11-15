@@ -17,6 +17,7 @@ import {
 import { authenticate } from '../middlewares/auth.js';
 import { requireClassMember, requireOwnedClass } from '../middlewares/classAccess.js';
 import { requireRole } from '../middlewares/rbac.js';
+import { requireVerifiedTeacher } from '../middlewares/teacherVerification.js';
 import { uploadSingleFile } from '../middlewares/upload.js';
 import { validate } from '../middlewares/validate.js';
 import { updateChunkSchema } from '../validators/document.validator.js';
@@ -46,8 +47,8 @@ router.delete('/documents/:documentId', ...teacherOnly, deleteDocument);
 
 // Bước duyệt bắt buộc -> xuất bản -> thu hồi
 router.post('/documents/:documentId/review', ...teacherOnly, review);
-router.post('/documents/:documentId/publish', ...teacherOnly, publish);
-router.post('/documents/:documentId/unpublish', ...teacherOnly, unpublish);
+router.post('/documents/:documentId/publish', ...teacherOnly, requireVerifiedTeacher, publish);
+router.post('/documents/:documentId/unpublish', ...teacherOnly, requireVerifiedTeacher, unpublish);
 router.patch(
   '/documents/:documentId/chunks/:chunkId',
   ...teacherOnly,

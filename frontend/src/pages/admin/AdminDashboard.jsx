@@ -16,6 +16,7 @@ const eventLabels = {
   teacher_role_misuse: 'Tài khoản đã xác định cố dùng chức năng giáo viên',
   pending_teacher_access: 'Giáo viên chưa được duyệt cố đăng nhập',
   teacher_ai_review: 'Phân tích hồ sơ giáo viên',
+  teacher_verification_document_view: 'Admin đã mở giấy tờ xác minh giáo viên',
 };
 
 export default function AdminDashboard() {
@@ -88,7 +89,7 @@ export default function AdminDashboard() {
           <div className="admin-approval-list">
             {approvals.map(({ user, aiRiskSuggestion }) => (
               <article className="admin-approval" key={user.id}>
-                <div><strong>{user.fullName}</strong><small>{user.email} · {user.teacherType ?? 'chưa phân loại'} · {user.verificationLevel ?? 'basic'} · đăng ký {new Date(user.createdAt).toLocaleDateString('vi-VN')}</small></div>
+                <div><strong>{user.fullName}</strong><small>{user.email} · {user.institutionEmail ?? 'chưa có email trường'} · {user.teacherType ?? 'chưa phân loại'} · {user.verificationLevel ?? 'basic'} · đăng ký {new Date(user.createdAt).toLocaleDateString('vi-VN')}</small></div>
                 <span className={`admin-risk ${aiRiskSuggestion.score >= 60 ? 'high' : ''}`}>Bảo mật: {aiRiskSuggestion.label} ({aiRiskSuggestion.score}/100)</span>
                 <div className="row"><button className="btn" onClick={() => act(user.id, 'approve')}>Duyệt</button><button className="btn btn-light" onClick={() => act(user.id, 'reject')}>Từ chối</button></div>
               </article>

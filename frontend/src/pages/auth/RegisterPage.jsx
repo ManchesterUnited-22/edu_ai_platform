@@ -63,7 +63,7 @@ function RegisterForm({ role }) {
   const navigate = useNavigate();
   const [form, setForm] = useState({
     fullName: '', email: '', password: '', confirm: '', inviteCode: '', teacherType: 'independent',
-    teacherSubjects: '', teacherExperienceYears: '', teacherBio: '',
+    teacherSubjects: '', teacherExperienceYears: '', teacherBio: '', institutionEmail: '',
   });
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
@@ -90,12 +90,13 @@ function RegisterForm({ role }) {
           teacherSubjects: form.teacherSubjects.trim(),
           teacherExperienceYears: form.teacherExperienceYears === '' ? undefined : Number(form.teacherExperienceYears),
           teacherBio: form.teacherBio.trim(),
+          institutionEmail: form.institutionEmail.trim() || undefined,
         } : {}),
         ...(role === 'teacher' && form.inviteCode.trim() ? { inviteCode: form.inviteCode.trim() } : {}),
       });
       if (data.pendingApproval) {
         setPendingApproval(true);
-      } else if (data.mfaSetupRequired) {
+      } else if (data.mfaSetupRequired || data.emailVerificationRequired) {
         navigate('/login', { replace: true });
       } else {
         setSession(data); // đăng ký xong tự đăng nhập
@@ -166,6 +167,11 @@ function RegisterForm({ role }) {
               Mã mời tổ chức (nếu có)
               <input value={form.inviteCode} onChange={set('inviteCode')} maxLength={100} placeholder="Không bắt buộc" />
               <small>Không có mã vẫn có thể bắt đầu ở mức Basic và xây dựng uy tín dần.</small>
+            </label>
+            <label className="field">
+              Email trường/tổ chức công tác (không bắt buộc)
+              <input type="email" value={form.institutionEmail} onChange={set('institutionEmail')} placeholder="tenban@truong.edu.vn" autoComplete="email" />
+              <small>Chỉ là bằng chứng hỗ trợ; bạn vẫn cần giấy tờ định danh và chuyên môn.</small>
             </label>
             <label className="field">
               Môn hoặc lĩnh vực giảng dạy

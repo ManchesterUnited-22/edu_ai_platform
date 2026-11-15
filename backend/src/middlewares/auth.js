@@ -35,6 +35,7 @@ export const authenticate = async (req, res, next) => {
         role: true,
         status: true,
         mfaEnabled: true,
+        verificationLevel: true,
         createdAt: true,
       },
     });

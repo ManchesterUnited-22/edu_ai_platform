@@ -15,6 +15,7 @@ import { authenticate } from '../middlewares/auth.js';
 import { requireClassMember, requireOwnedClass } from '../middlewares/classAccess.js';
 import { generationRateLimiter } from '../middlewares/rateLimit.js';
 import { requireRole } from '../middlewares/rbac.js';
+import { requireVerifiedTeacher } from '../middlewares/teacherVerification.js';
 import { validate } from '../middlewares/validate.js';
 import {
   generateLectureOutlineSchema,
@@ -51,8 +52,8 @@ router.get(
 router.get('/contents/:contentId', authenticate, requireRole('teacher', 'student'), detail);
 router.patch('/contents/:contentId', ...teacherOnly, validate(updateContentSchema), update);
 router.post('/contents/:contentId/review', ...teacherOnly, review);
-router.post('/contents/:contentId/publish', ...teacherOnly, publish);
-router.post('/contents/:contentId/unpublish', ...teacherOnly, unpublish);
+router.post('/contents/:contentId/publish', ...teacherOnly, requireVerifiedTeacher, publish);
+router.post('/contents/:contentId/unpublish', ...teacherOnly, requireVerifiedTeacher, unpublish);
 router.delete('/contents/:contentId', ...teacherOnly, remove);
 
 export default router;

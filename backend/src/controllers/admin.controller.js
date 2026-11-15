@@ -13,7 +13,7 @@ export const listTeacherApprovals = async (req, res, next) => {
     const users = await prisma.user.findMany({
       where: { role: 'teacher', status: 'pending' },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, email: true, fullName: true, role: true, status: true, teacherType: true, verificationLevel: true, createdAt: true },
+      select: { id: true, email: true, institutionEmail: true, fullName: true, role: true, status: true, teacherType: true, verificationLevel: true, createdAt: true },
     });
     const events = await prisma.securityEvent.findMany({
       where: { type: 'pending_teacher_access', targetUserId: { in: users.map((user) => user.id) } },

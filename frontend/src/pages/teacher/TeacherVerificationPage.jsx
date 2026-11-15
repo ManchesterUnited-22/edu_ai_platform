@@ -18,6 +18,7 @@ const tracks = [
 
 const documentKinds = [
   ['identity', 'CCCD hoặc hộ chiếu'],
+  ['face_video', 'Video khuôn mặt 3–5 giây'],
   ['teaching_credential', 'Bằng/chứng chỉ chuyên môn'],
   ['employment_proof', 'Thẻ giáo viên/hợp đồng/xác nhận đơn vị'],
   ['transcript', 'Bảng điểm hoặc giấy xác nhận sinh viên'],
@@ -42,6 +43,7 @@ export default function TeacherVerificationPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [videoConsent, setVideoConsent] = useState(false);
 
   const load = () => getTeacherVerification().then((data) => {
     setVerification(data);
@@ -69,7 +71,7 @@ export default function TeacherVerificationPage() {
     setError('');
     setMessage('');
     try {
-      await uploadTeacherVerificationDocument(verification.id, kind, file);
+      await uploadTeacherVerificationDocument(verification.id, kind, file, kind === 'face_video' && videoConsent);
       setFile(null);
       setMessage('Đã tải giấy tờ lên hồ sơ.');
       await load();
@@ -140,10 +142,25 @@ export default function TeacherVerificationPage() {
                   </select>
                 </label>
                 <label className="field">
-                  File PDF, DOCX, PNG hoặc JPG
-                  <input type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" onChange={(event) => setFile(event.target.files?.[0] ?? null)} required />
+                  {kind === 'face_video' ? 'Video 3–5 giây (MP4, WEBM hoặc MOV)' : 'File PDF, DOCX, PNG hoặc JPG'}
+                  <input
+                    type="file"
+                    accept={kind === 'face_video' ? 'video/mp4,video/webm,video/quicktime' : '.pdf,.docx,.png,.jpg,.jpeg'}
+                    capture={kind === 'face_video' ? 'user' : undefined}
+                    onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                    required
+                  />
+                  {kind === 'face_video' && <small>Nhìn thẳng camera, quay rõ mặt, không dùng bộ lọc hoặc video đã chỉnh sửa.</small>}
                 </label>
-                <button className="btn" disabled={busy || !file}>Tải lên</button>
+                {kind === 'face_video' && (
+                  <label className="field">
+                    <span>
+                      <input type="checkbox" checked={videoConsent} onChange={(event) => setVideoConsent(event.target.checked)} />
+                      Tôi đồng ý lưu video này để Admin xem thủ công cho mục đích xác minh hồ sơ.
+                    </span>
+                  </label>
+                )}
+                <button className="btn" disabled={busy || !file || (kind === 'face_video' && !videoConsent)}>Tải lên</button>
               </form>
               <ul className="verification-documents">
                 {verification.documents.map((document) => <li key={document.id}>{document.kind} · {document.fileName}</li>)}

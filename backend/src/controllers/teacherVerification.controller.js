@@ -5,6 +5,7 @@ import { reviewVerification } from '../services/teacherVerificationReview.js';
 
 const documentKinds = new Set([
   'identity',
+  'face_video',
   'teaching_credential',
   'employment_proof',
   'transcript',
@@ -23,6 +24,7 @@ const verificationSelect = {
   submittedAt: true,
   reviewedAt: true,
   reviewNote: true,
+  faceVideoConsentAt: true,
   createdAt: true,
   updatedAt: true,
   documents: {
@@ -83,6 +85,9 @@ export const uploadVerificationDocument = async (req, res, next) => {
     if (!documentKinds.has(req.body.kind)) {
       throw new AppError('Loại giấy tờ không hợp lệ', 400, 'INVALID_VERIFICATION_DOCUMENT_KIND');
     }
+    if (req.body.kind === 'face_video' && req.body.consent !== 'true') {
+      throw new AppError('Cần đồng ý để lưu và cho Admin xem video xác minh', 400, 'FACE_VIDEO_CONSENT_REQUIRED');
+    }
     const document = await prisma.teacherVerificationDocument.create({
       data: {
         verificationId: verification.id,
@@ -93,6 +98,12 @@ export const uploadVerificationDocument = async (req, res, next) => {
       },
       select: { id: true, kind: true, fileName: true, mimeType: true, createdAt: true },
     });
+    if (req.body.kind === 'face_video') {
+      await prisma.teacherVerification.update({
+        where: { id: verification.id },
+        data: { faceVideoConsentAt: new Date() },
+      });
+    }
     return res.status(201).json({ document });
   } catch (error) {
     if (req.file) await removeUploadedFile(req.file.filename).catch(() => {});
@@ -109,7 +120,7 @@ export const submitVerification = async (req, res, next) => {
     if (!verification.documents.some((document) => document.kind === 'identity')) {
       throw new AppError('Hồ sơ cần giấy tờ định danh', 400, 'IDENTITY_DOCUMENT_REQUIRED');
     }
-    if (verification.documents.length < 2) {
+    if (!verification.documents.some((document) => !['identity', 'face_video'].includes(document.kind))) {
       throw new AppError('Hồ sơ cần thêm ít nhất một giấy tờ chuyên môn', 400, 'PROFESSIONAL_DOCUMENT_REQUIRED');
     }
 
@@ -127,14 +138,23 @@ export const submitVerification = async (req, res, next) => {
       });
       throw error;
     }
-    const status = review.missing.length ? 'needs_more_information' : 'admin_review';
+    const hasFaceVideo = verification.documents.some((document) => document.kind === 'face_video');
+    const needsFaceVideo = review.label === 'high' && !hasFaceVideo;
+    const missing = needsFaceVideo
+      ? [...review.missing, 'Cần video khuôn mặt 3–5 giây để Admin xác minh bổ sung']
+      : review.missing;
+    const status = missing.length ? 'needs_more_information' : 'admin_review';
     const updated = await prisma.teacherVerification.update({
       where: { id: verification.id },
       data: {
         status,
         aiScore: review.score,
         aiLabel: review.label,
-        aiReasons: [...review.reasons, ...review.suspicious.map((item) => `Dấu hiệu cần kiểm tra: ${item}`)],
+        aiReasons: [
+          ...review.reasons,
+          ...review.suspicious.map((item) => `Dấu hiệu cần kiểm tra: ${item}`),
+          ...(needsFaceVideo ? ['Hồ sơ rủi ro cao: cần video khuôn mặt 3–5 giây để Admin xem xét.'] : []),
+        ],
         aiSource: review.source,
       },
       select: verificationSelect,
@@ -154,6 +174,18 @@ export const viewVerificationDocument = async (req, res, next) => {
       },
     });
     if (!document) throw new AppError('Không tìm thấy giấy tờ xác minh', 404, 'VERIFICATION_DOCUMENT_NOT_FOUND');
+    await prisma.securityEvent.create({
+      data: {
+        type: 'teacher_verification_document_view',
+        actorUserId: req.user.id,
+        targetUserId: (await prisma.teacherVerification.findUnique({
+          where: { id: req.params.verificationId },
+          select: { userId: true },
+        }))?.userId,
+        riskScore: 0,
+        metadata: { verificationId: req.params.verificationId, documentId: document.id },
+      },
+    });
     res.setHeader(
       'Content-Disposition',
       `inline; filename*=UTF-8''${encodeURIComponent(document.fileName)}`,
@@ -174,6 +206,7 @@ export const listVerificationQueue = async (req, res, next) => {
           select: {
             id: true, email: true, fullName: true, role: true, status: true,
             teacherType: true, verificationLevel: true, mfaEnabled: true, createdAt: true,
+            institutionEmail: true,
           },
         },
         documents: { select: { id: true, kind: true, fileName: true, mimeType: true, createdAt: true } },
