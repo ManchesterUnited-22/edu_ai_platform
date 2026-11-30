@@ -38,7 +38,6 @@ export const env = {
   JWT_EXPIRES_PARENT: process.env.JWT_EXPIRES_PARENT ?? '30d',
   JWT_EXPIRES_TEACHER: process.env.JWT_EXPIRES_TEACHER ?? '7d',
   JWT_EXPIRES_ADMIN: process.env.JWT_EXPIRES_ADMIN ?? '8h',
-  MFA_ENCRYPTION_KEY: process.env.MFA_ENCRYPTION_KEY ?? jwtSecret ?? 'test-only-mfa-key',
   EMAIL_MODE: process.env.EMAIL_MODE ?? 'console',
   SMTP_HOST: process.env.SMTP_HOST ?? '',
   SMTP_PORT: Number(process.env.SMTP_PORT ?? 587),

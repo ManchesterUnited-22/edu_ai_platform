@@ -62,7 +62,7 @@ function RegisterForm({ role }) {
   const setSession = useAuthStore((s) => s.setSession);
   const navigate = useNavigate();
   const [form, setForm] = useState({
-    fullName: '', email: '', password: '', confirm: '', inviteCode: '', teacherType: 'independent',
+    fullName: '', email: '', password: '', confirm: '', teacherType: 'independent',
     teacherSubjects: '', teacherExperienceYears: '', teacherBio: '', institutionEmail: '',
   });
   const [show, setShow] = useState(false);
@@ -92,18 +92,15 @@ function RegisterForm({ role }) {
           teacherBio: form.teacherBio.trim(),
           institutionEmail: form.institutionEmail.trim() || undefined,
         } : {}),
-        ...(role === 'teacher' && form.inviteCode.trim() ? { inviteCode: form.inviteCode.trim() } : {}),
+        
       });
-      if (data.pendingApproval) {
+            if (data.pendingApproval) {
         setPendingApproval(true);
+        return;
       }
-      if (data.trustedDeviceToken) localStorage.setItem('trustedDeviceToken', data.trustedDeviceToken); else if (data.mfaSetupRequired || data.emailVerificationRequired) {
-        navigate('/login', { replace: true });
-      } else {
-        setSession(data); // đăng ký xong tự đăng nhập
-        // Phụ huynh cần liên kết với con ngay sau khi đăng ký
-        navigate(data.user.role === 'parent' ? '/parent/link' : homeFor(data.user.role), { replace: true });
-      }
+      setSession(data); // đăng ký xong tự đăng nhập
+      // Phụ huynh cần liên kết với con ngay sau khi đăng ký
+      navigate(data.user.role === 'parent' ? '/parent/link' : homeFor(data.user.role), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -164,15 +161,11 @@ function RegisterForm({ role }) {
                 <option value="online">Giáo viên online / người xây dựng khóa học</option>
               </select>
             </label>
-            <label className="field">
-              Mã mời tổ chức (nếu có)
-              <input value={form.inviteCode} onChange={set('inviteCode')} maxLength={100} placeholder="Không bắt buộc" />
-              <small>Không có mã vẫn có thể bắt đầu ở mức Basic và xây dựng uy tín dần.</small>
-            </label>
+            
             <label className="field">
               Email trường/tổ chức công tác (không bắt buộc)
               <input type="email" value={form.institutionEmail} onChange={set('institutionEmail')} placeholder="tenban@truong.edu.vn" autoComplete="email" />
-              <small>Chỉ là bằng chứng hỗ trợ; bạn vẫn cần giấy tờ định danh và chuyên môn.</small>
+              <small>Giúp admin xác nhận bạn đang công tác tại trường hoặc tổ chức đó.</small>
             </label>
             <label className="field">
               Môn hoặc lĩnh vực giảng dạy

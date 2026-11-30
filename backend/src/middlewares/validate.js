@@ -10,7 +10,6 @@ const FIELD_LABELS = {
   teacherSubjects: 'Môn giảng dạy',
   teacherExperienceYears: 'Số năm kinh nghiệm',
   institutionEmail: 'Email tổ chức',
-  inviteCode: 'Mã mời',
   code: 'Mã OTP (6 chữ số)',
   challengeToken: 'Phiên xác thực',
   trustedDeviceToken: 'Thiết bị tin cậy',

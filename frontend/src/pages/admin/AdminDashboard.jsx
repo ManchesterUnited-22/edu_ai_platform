@@ -12,7 +12,7 @@ const EVENT_LABELS = {
   failed_teacher_login: 'Đăng nhập sai vào tài khoản giáo viên',
   teacher_role_misuse: 'Tài khoản cố dùng chức năng giáo viên',
   pending_teacher_access: 'Giáo viên chưa được duyệt cố truy cập',
-  teacher_verification_document_view: 'Admin đã mở giấy tờ xác minh',
+  
 };
 
 const FILTERS = [
@@ -24,8 +24,9 @@ const FILTERS = [
 const ALERT_SCORE = 50;
 
 const groupOf = (teacher) => {
-  if (teacher.status !== 'active') return 'rejected';
-  return teacher.verificationLevel === 'basic' ? 'pending' : 'approved';
+  if (teacher.status === 'rejected' || teacher.status === 'suspended') return 'rejected';
+  if (teacher.status === 'pending' || teacher.verificationLevel === 'basic') return 'pending';
+  return 'approved';
 };
 
 const riskOf = (score) => {

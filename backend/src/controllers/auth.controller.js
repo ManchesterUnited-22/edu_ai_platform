@@ -1,9 +1,7 @@
-import crypto from 'node:crypto';
 import prisma from '../config/db.js';
 import { AppError } from '../utils/AppError.js';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../utils/hash.js';
 import { signAccessToken } from '../utils/jwt.js';
-import { reviewTeacherProfile } from '../services/teacherVerification.js';
 import { consumeChallenge, createLoginChallenge, isTrustedDevice } from '../services/loginApproval.js';
 
 // Vai trò phải nhập OTP email khi đăng nhập trên thiết bị chưa tin cậy
@@ -12,7 +10,7 @@ const OTP_ROLES = ['teacher', 'admin'];
 export const publicUser = ({
   id, email, fullName, role, status, teacherType, verificationLevel,
   teacherBio, teacherSubjects, teacherExperienceYears, createdAt,
-  mfaEnabled, institutionEmail,
+  institutionEmail,
 }) => ({
   id,
   email,
@@ -25,7 +23,6 @@ export const publicUser = ({
   teacherSubjects,
   teacherExperienceYears,
   institutionEmail,
-  mfaEnabled,
   createdAt,
 });
 
@@ -41,27 +38,15 @@ const recordSecurityEvent = async (data) => {
     console.error('Không thể ghi nhận sự kiện bảo mật', error);
   }
 };
-const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest();
-const safeEqual = (a, b) => crypto.timingSafeEqual(sha256(a), sha256(b));
 
 export const register = async (req, res, next) => {
   try {
     const {
-      email, password, fullName, role = 'student', teacherType, inviteCode,
+      email, password, fullName, role = 'student', teacherType,
       teacherBio, teacherSubjects, teacherExperienceYears,
       institutionEmail,
     } = req.body;
     const isTeacher = role === 'teacher';
-
-    // Mã mời là tùy chọn: đúng thì mức "verified", sai thì từ chối, bỏ trống thì mức "basic"
-    const teacherCode = process.env.TEACHER_INVITE_CODE;
-    let verifiedByInvite = false;
-    if (isTeacher && inviteCode) {
-      if (!teacherCode || !safeEqual(inviteCode, teacherCode)) {
-        throw new AppError('Mã giáo viên không đúng', 403, 'INVALID_INVITE_CODE');
-      }
-      verifiedByInvite = true;
-    }
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
@@ -74,10 +59,9 @@ export const register = async (req, res, next) => {
         passwordHash: await hashPassword(password),
         fullName,
         role,
-        // Giáo viên luôn phải chờ admin duyệt; học sinh/phụ huynh dùng được ngay
+        // Giáo viên phải chờ admin duyệt; học sinh/phụ huynh dùng được ngay
         status: isTeacher ? 'pending' : 'active',
         teacherType: isTeacher ? teacherType : null,
-        verificationLevel: verifiedByInvite ? 'verified' : 'basic',
         teacherBio: isTeacher ? teacherBio : null,
         teacherSubjects: isTeacher ? teacherSubjects : null,
         teacherExperienceYears: isTeacher ? teacherExperienceYears : null,
@@ -86,23 +70,6 @@ export const register = async (req, res, next) => {
     });
 
     if (isTeacher) {
-      void reviewTeacherProfile(user).then((review) => prisma.securityEvent.create({
-        data: {
-          type: 'teacher_ai_review',
-          targetUserId: user.id,
-          riskScore: review.riskScore,
-          riskReasons: review.reasons,
-          metadata: {
-            source: review.source,
-            label: review.label,
-            recommendedLevel: review.recommendedLevel,
-            fallbackReason: review.fallbackReason ?? null,
-          },
-        },
-      })).catch((error) => {
-        console.error('Không thể lưu kết quả phân tích hồ sơ giáo viên:', error);
-      });
-
       return res.status(201).json({ user: publicUser(user), pendingApproval: true });
     }
 
@@ -114,14 +81,15 @@ export const register = async (req, res, next) => {
     return next(error);
   }
 };
+
 export const login = async (req, res, next) => {
   try {
     const { email, password, trustedDeviceToken } = req.body;
     const user = await prisma.user.findUnique({ where: { email } });
 
     const passwordMatches = user
-  ? await verifyPassword(password, user.passwordHash)
-  : await burnPasswordCheck(password);
+      ? await verifyPassword(password, user.passwordHash)
+      : await burnPasswordCheck(password);
     if (!passwordMatches) {
       if (user?.role === 'teacher') {
         const since = new Date(Date.now() - 15 * 60 * 1000);
@@ -140,11 +108,7 @@ export const login = async (req, res, next) => {
           metadata: { attempts: attempts + 1, windowMinutes: 15, alert: attempts >= 4 },
         });
       }
-      throw new AppError(
-        'Email hoặc mật khẩu không đúng',
-        401,
-        'INVALID_CREDENTIALS',
-      );
+      throw new AppError('Email hoặc mật khẩu không đúng', 401, 'INVALID_CREDENTIALS');
     }
 
     if (user.status === 'pending') {
@@ -157,27 +121,17 @@ export const login = async (req, res, next) => {
           riskReasons: ['Tài khoản giáo viên chưa được admin duyệt'],
         });
       }
-      throw new AppError(
-        'Tài khoản giáo viên đang chờ admin duyệt',
-        403,
-        'TEACHER_PENDING_APPROVAL',
-      );
+      throw new AppError('Tài khoản giáo viên đang chờ admin duyệt', 403, 'TEACHER_PENDING_APPROVAL');
     }
     if (user.status === 'rejected') {
-  throw new AppError(
-    'Hồ sơ giáo viên chưa được duyệt. Vui lòng liên hệ quản trị viên.',
-    403,
-    'TEACHER_REJECTED',
-  );
-}
+      throw new AppError('Hồ sơ giáo viên chưa được duyệt. Vui lòng liên hệ quản trị viên.', 403, 'TEACHER_REJECTED');
+    }
     if (user.status !== 'active') {
       throw new AppError('Tài khoản chưa được phép đăng nhập', 403, 'ACCOUNT_NOT_ACTIVE');
     }
 
-    if (user.role === 'teacher') {
-      if (OTP_ROLES.includes(user.role)) {
-        return res.json({ user: publicUser(user), accessToken: signAccessToken(user), trustedDevice: true });
-      }
+    // Giáo viên và admin: thiết bị chưa tin cậy thì phải nhập OTP
+    if (OTP_ROLES.includes(user.role) && !(await isTrustedDevice(user.id, trustedDeviceToken))) {
       const challenge = await createLoginChallenge({ user, ...requestContext(req) });
       return res.json({
         user: publicUser(user),
@@ -186,10 +140,7 @@ export const login = async (req, res, next) => {
       });
     }
 
-    return res.json({
-      user: publicUser(user),
-      accessToken: signAccessToken(user),
-    });
+    return res.json({ user: publicUser(user), accessToken: signAccessToken(user) });
   } catch (error) {
     return next(error);
   }
@@ -205,13 +156,13 @@ export const verifyEmailLogin = async (req, res, next) => {
       rememberDevice: req.body.rememberDevice,
       ...requestContext(req),
     });
-   if (!result) {
-  throw new AppError(
-    'Mã OTP không đúng hoặc đã hết hạn. Hãy bấm "Gửi lại mã" để nhận mã mới.',
-    401,
-    'INVALID_LOGIN_OTP',
-  );
-}
+    if (!result) {
+      throw new AppError(
+        'Mã OTP không đúng hoặc đã hết hạn. Hãy bấm "Gửi lại mã" để nhận mã mới.',
+        401,
+        'INVALID_LOGIN_OTP',
+      );
+    }
     return res.json({
       user: publicUser(result.user),
       accessToken: signAccessToken(result.user),
@@ -221,4 +172,3 @@ export const verifyEmailLogin = async (req, res, next) => {
     return next(error);
   }
 };
-

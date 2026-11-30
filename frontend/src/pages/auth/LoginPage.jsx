@@ -27,7 +27,20 @@ export default function LoginPage() {
       : homeFor(role);
 
   if (user) return <Navigate to={destination(user.role)} replace />;
-
+    // Đăng nhập lại để server tạo mã OTP mới (mã cũ hết hiệu lực)
+  const resend = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const data = await login(email, password, localStorage.getItem('trustedDeviceToken') ?? undefined);
+      setChallengeToken(data.challengeToken);
+      setCode('');
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   const submit = async (event) => {
     event.preventDefault();
     setBusy(true);
@@ -62,9 +75,9 @@ export default function LoginPage() {
         <h1>Học từ chính tài liệu của lớp mình</h1>
         <p className="login-lead">Không gian học tập thông minh, an toàn và có kiểm soát.</p>
         <ul>
-          <li>Đăng nhập thiết bị lạ cần chủ tài khoản xác nhận qua email.</li>
-          <li>Hiển thị thời gian, IP và trình duyệt của yêu cầu đăng nhập.</li>
-          <li>Thiết bị tin cậy có thể được ghi nhớ trong thời hạn giới hạn.</li>
+          <li>Giáo viên và quản trị viên xác nhận bằng mã OTP trên thiết bị mới.</li>
+          <li>Mã OTP có hiệu lực trong 10 phút.</li>
+          <li>Thiết bị tin cậy được ghi nhớ trong 30 ngày.</li>
         </ul>
       </section>
       <form className="login-form" onSubmit={submit}>
@@ -74,7 +87,7 @@ export default function LoginPage() {
         </div>
         {challengeToken ? (
           <>
-            <p className="auth-sub">Hãy mở email chính chủ, bấm “Cho phép”, rồi nhập mã OTP 6 số.</p>
+            <p className="auth-sub">Nhập mã OTP 6 số vừa được gửi tới email của bạn</p>
             <label className="field">
               Mã OTP email
               <input value={code} onChange={(event) => setCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={6} required autoFocus />
@@ -82,7 +95,10 @@ export default function LoginPage() {
             <label className="field">
               <span><input type="checkbox" checked={rememberDevice} onChange={(event) => setRememberDevice(event.target.checked)} /> Tin cậy thiết bị này trong 30 ngày</span>
             </label>
-            <button type="button" className="btn btn-light" onClick={() => { setChallengeToken(''); setCode(''); }}>Quay lại</button>
+                        <div className="row">
+              <button type="button" className="btn btn-light" disabled={busy} onClick={resend}>Gửi lại mã</button>
+              <button type="button" className="btn btn-light" onClick={() => { setChallengeToken(''); setCode(''); setError(''); }}>Quay lại</button>
+            </div>
           </>
         ) : (
           <>

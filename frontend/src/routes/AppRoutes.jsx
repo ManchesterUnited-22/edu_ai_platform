@@ -33,7 +33,6 @@ import QuizManagePage from '../pages/teacher/QuizManagePage.jsx';
 import TeacherDashboard from '../pages/teacher/TeacherDashboard.jsx';
 import TopicManagePage from '../pages/teacher/TopicManagePage.jsx';
 import WrongAnswerReportsPage from '../pages/teacher/WrongAnswerReportsPage.jsx';
-import TeacherVerificationPage from '../pages/teacher/TeacherVerificationPage.jsx';
 import AdminDashboard from '../pages/admin/AdminDashboard.jsx';
 
 import { useAuthStore } from '../store/authStore.js';
@@ -87,7 +86,7 @@ export default function AppRoutes() {
 
             <Route element={<ProtectedRoute role="teacher" />}>
               <Route path="/teacher" element={<TeacherDashboard />} />
-              <Route path="/teacher/verification" element={<TeacherVerificationPage />} />
+      
               <Route path="/teacher/topics" element={<TopicManagePage />} />
               <Route path="/teacher/classes" element={<ClassListPage />} />
               <Route path="/teacher/classes/:classId" element={<ClassDetailPage />} />
