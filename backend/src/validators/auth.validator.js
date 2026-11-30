@@ -24,6 +24,15 @@ export const loginSchema = z.object({
  password: z.string().min(1).max(128),
   trustedDeviceToken: z.string().min(20).max(128).optional(),
 });
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(128),
+    newPassword: password,
+  })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    message: 'Mật khẩu mới phải khác mật khẩu hiện tại',
+    path: ['newPassword'],
+  });
 export const emailLoginChallengeSchema = z.object({
   challengeToken: z.string().min(40).max(128),
   code: z.string().trim().regex(/^\d{6}$/, 'Mã OTP gồm 6 chữ số'),

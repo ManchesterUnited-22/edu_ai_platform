@@ -87,3 +87,15 @@ export const linkCodeRateLimiter = rateLimit({
   handler: (req, res, next) =>
     next(new AppError('Bạn nhập mã sai quá nhiều lần, hãy thử lại sau 15 phút.', 429, 'RATE_LIMITED')),
 });
+/** Đổi mật khẩu: tối đa 5 lần SAI / 15 phút cho mỗi tài khoản. Lần đúng không bị tính. */
+export const changePasswordRateLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 5,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: inTest,
+  keyGenerator: (req) => req.user?.id ?? 'anonymous',
+  handler: (req, res, next) =>
+    next(new AppError('Bạn nhập sai mật khẩu quá nhiều lần, hãy thử lại sau 15 phút.', 429, 'RATE_LIMITED')),
+});

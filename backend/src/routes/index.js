@@ -16,7 +16,7 @@ import socraticRoutes from './socratic.routes.js';
 import recommendationRoutes from './recommendation.routes.js';
 import topicRoutes from './topic.routes.js';   
 import adminRoutes from './admin.routes.js';
-
+import userRoutes from './user.routes.js';
 const router = Router();
 
 router.use('/auth', authRoutes);
@@ -35,4 +35,5 @@ router.use('/', topicRoutes);
 router.use('/', recommendationRoutes);
 router.use('/', parentRoutes);
 router.use('/', socraticRoutes);
+router.use('/users', userRoutes);
 export default router;

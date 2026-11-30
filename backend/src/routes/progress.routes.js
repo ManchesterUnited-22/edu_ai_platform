@@ -1,6 +1,6 @@
 // [HS] Tiến độ cá nhân, [GV] tiến độ từng học sinh
 import { Router } from 'express';
-import { myProgress, studentProgress } from '../controllers/progress.controller.js';
+import { myProgress, studentProgress, myHistory } from '../controllers/progress.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 import { requireClassMember, requireOwnedClass } from '../middlewares/classAccess.js';
 import { requireRole } from '../middlewares/rbac.js';
@@ -21,5 +21,11 @@ router.get(
   requireOwnedClass,
   studentProgress,
 );
-
+router.get(
+  '/classes/:classId/history',
+  authenticate,
+  requireRole('student'),
+  requireClassMember,
+  myHistory,
+);
 export default router;

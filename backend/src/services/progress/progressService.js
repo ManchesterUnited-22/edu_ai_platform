@@ -1,7 +1,7 @@
 // Tiến độ học tập: điểm theo thời gian và chủ đề yếu
 import defaultPrisma from '../../config/db.js';
 import { gradeAnswers, summarizeByTopic } from '../quiz/scoring.js';
-
+import { attemptDeadline } from '../quiz/officialQuizService.js';
 /** Chủ đề bị coi là yếu khi đúng dưới 60% (và đã có đủ số câu để kết luận). */
 export const WEAK_ACCURACY = 0.6;
 export const MIN_ANSWERS = 3;
@@ -138,4 +138,66 @@ export async function getStudentProgress({ studentId, classId }, deps = {}) {
     topics,
     weakTopics: topics.filter((t) => t.weak),
   };
+}
+/** Lịch sử làm bài của học sinh trong một lớp (quiz chính thức + luyện tập), mới nhất trước. Chỉ ĐỌC. */
+export async function getMyHistory({ studentId, classId }, deps = {}) {
+  const prisma = deps.prisma ?? defaultPrisma;
+  const now = (deps.now ?? (() => new Date()))();
+
+  const [attempts, practices] = await Promise.all([
+    prisma.quizAttempt.findMany({
+      where: { studentId, quiz: { classId } },
+      orderBy: { startedAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        attemptNo: true,
+        score: true,
+        startedAt: true,
+        submittedAt: true,
+        quiz: { select: { id: true, title: true, durationMinutes: true, closesAt: true } },
+      },
+    }),
+    prisma.practiceQuiz.findMany({
+      where: { studentId, classId, submittedAt: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: { id: true, topic: true, score: true, createdAt: true, submittedAt: true },
+    }),
+  ]);
+
+  const official = attempts.map((a) => {
+    // 'expired' = quá hạn nhưng chưa được chốt điểm; mở GET /attempts/:id sẽ chốt và có điểm
+    const status = a.submittedAt
+      ? 'submitted'
+      : now > attemptDeadline({ ...a.quiz, startedAt: a.startedAt })
+        ? 'expired'
+        : 'in_progress';
+    return {
+      type: 'official',
+      id: a.id,
+      quizId: a.quiz.id,
+      title: a.quiz.title,
+      attemptNo: a.attemptNo,
+      status,
+      score: a.score,
+      startedAt: a.startedAt,
+      submittedAt: a.submittedAt,
+    };
+  });
+
+  const practice = practices.map((p) => ({
+    type: 'practice',
+    id: p.id,
+    title: p.topic ? `Luyện tập: ${p.topic}` : 'Luyện tập',
+    status: 'submitted',
+    score: p.score,
+    startedAt: p.createdAt,
+    submittedAt: p.submittedAt,
+  }));
+
+  const history = [...official, ...practice].sort(
+    (a, b) => new Date(b.startedAt) - new Date(a.startedAt),
+  );
+  return { history };
 }

@@ -49,17 +49,36 @@ export async function createTopic({ classId, name, parentId = null }, deps = {})
 
 export async function updateTopic({ classId, topicId, name, parentId }, deps = {}) {
   const prisma = deps.prisma ?? defaultPrisma;
-  const existing = await prisma.topic.findFirst({ where: { id: topicId, classId }, select: { id: true } });
+  const existing = await prisma.topic.findFirst({
+    where: { id: topicId, classId },
+    select: { id: true, name: true },
+  });
   if (!existing) throw notFound();
 
   if (parentId !== undefined) await assertParentValid(prisma, classId, topicId, parentId);
-  const topic = await prisma.topic.update({
-    where: { id: topicId },
-    data: { ...(name !== undefined ? { name } : {}), ...(parentId !== undefined ? { parentId } : {}) },
-    select: { id: true, classId: true, name: true, parentId: true },
-  });
-  
-  return topic;
+
+  const data = {
+    ...(name !== undefined ? { name } : {}),
+    ...(parentId !== undefined ? { parentId } : {}),
+  };
+  const select = { id: true, classId: true, name: true, parentId: true };
+  const renamed = name !== undefined && name !== existing.name;
+
+  try {
+    if (!renamed) return await prisma.topic.update({ where: { id: topicId }, data, select });
+
+    // Đổi tên: cập nhật luôn các câu hỏi đang gắn tên cũ để đồ thị/gợi ý không mất liên kết
+    const [topic] = await prisma.$transaction([
+      prisma.topic.update({ where: { id: topicId }, data, select }),
+      prisma.question.updateMany({ where: { classId, topic: existing.name }, data: { topic: name } }),
+    ]);
+    return topic;
+  } catch (error) {
+    if (error.code === 'P2002') {
+      throw new AppError('Tên chủ đề đã tồn tại trong lớp này', 409, 'TOPIC_NAME_TAKEN');
+    }
+    throw error;
+  }
 }
 
 export async function deleteTopic({ classId, topicId }, deps = {}) {

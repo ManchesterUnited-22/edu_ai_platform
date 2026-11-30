@@ -13,6 +13,8 @@ const FIELD_LABELS = {
   code: 'Mã OTP (6 chữ số)',
   challengeToken: 'Phiên xác thực',
   trustedDeviceToken: 'Thiết bị tin cậy',
+    currentPassword: 'Mật khẩu hiện tại',
+  newPassword: 'Mật khẩu mới (8–72 ký tự)',
 };
 
 export const validate = (schema) => (req, res, next) => {
