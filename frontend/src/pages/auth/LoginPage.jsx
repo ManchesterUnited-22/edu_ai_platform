@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { login, verifyEmailLogin } from '../../api/auth.js';
 import { errorMessage } from '../../api/client.js';
 import { useAuthStore } from '../../store/authStore.js';
@@ -8,8 +8,10 @@ export const homeFor = (role) =>
   ({ admin: '/admin', parent: '/parent', student: '/student', teacher: '/teacher' })[role] ?? '/login';
 
 export default function LoginPage() {
-  const { user, setSession } = useAuthStore();
+  const { user, setSession, sessionExpired } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -18,7 +20,13 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to={homeFor(user.role)} replace />;
+  // Quay lại trang cũ nếu cùng vai trò, nếu không thì về trang chủ của vai trò
+  const destination = (role) =>
+    from?.pathname?.startsWith(homeFor(role))
+      ? `${from.pathname}${from.search ?? ''}`
+      : homeFor(role);
+
+  if (user) return <Navigate to={destination(user.role)} replace />;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -29,7 +37,7 @@ export default function LoginPage() {
         const data = await verifyEmailLogin(challengeToken, code, rememberDevice);
         if (data.trustedDeviceToken) localStorage.setItem('trustedDeviceToken', data.trustedDeviceToken);
         setSession(data);
-        navigate(homeFor(data.user.role), { replace: true });
+        navigate(destination(data.user.role), { replace: true });
         return;
       }
 
@@ -38,7 +46,7 @@ export default function LoginPage() {
         setChallengeToken(data.challengeToken);
       } else {
         setSession(data);
-        navigate(homeFor(data.user.role), { replace: true });
+        navigate(destination(data.user.role), { replace: true });
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -79,6 +87,9 @@ export default function LoginPage() {
         ) : (
           <>
             <p className="auth-sub">Chào mừng bạn quay lại 👋</p>
+            {sessionExpired && (
+              <p className="auth-sub">Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại. Bài đang làm của bạn được giữ lại.</p>
+            )}
             <label className="field">Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="username" /></label>
             <label className="field">Mật khẩu<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="current-password" /></label>
           </>

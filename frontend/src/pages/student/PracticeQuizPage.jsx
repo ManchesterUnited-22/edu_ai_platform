@@ -6,6 +6,26 @@ import ClassPicker from '../../components/common/ClassPicker.jsx';
 import QuestionCard from '../../components/quiz/QuestionCard.jsx';
 import QuizResult from '../../components/quiz/QuizResult.jsx';
 
+// Lưu nháp đáp án vào sessionStorage để không mất bài khi bị out hoặc tải lại trang
+const draftKey = (id) => `practiceDraft:${id}`;
+const readDraft = (id) => {
+  try {
+    return JSON.parse(sessionStorage.getItem(draftKey(id))) ?? {};
+  } catch {
+    return {};
+  }
+};
+const writeDraft = (id, answers) => {
+  try {
+    sessionStorage.setItem(draftKey(id), JSON.stringify(answers));
+  } catch { /* bỏ qua */ }
+};
+const clearDraft = (id) => {
+  try {
+    sessionStorage.removeItem(draftKey(id));
+  } catch { /* bỏ qua */ }
+};
+
 export default function PracticeQuizPage() {
   const [classId, setClassId] = useState(null);
   const [list, setList] = useState(null); // { practiceQuizzes, quota }
@@ -49,18 +69,28 @@ export default function PracticeQuizPage() {
     });
   };
 
+  // Mở bài đã tạo: khôi phục đáp án đã chọn dở (nếu có)
   const open = (id) =>
     run(async () => {
       const data = await getPractice(id);
-      setAnswers({});
+      setAnswers(readDraft(id));
       setView(data);
     });
 
+  // Nộp xong thì xóa nháp
   const submit = () =>
     run(async () => {
-      setView(await submitPractice(view.practice.id, answers));
+      const id = view.practice.id;
+      setView(await submitPractice(id, answers));
+      clearDraft(id);
       load();
     });
+
+  const select = (id, idx) => {
+    const next = { ...answers, [id]: idx };
+    setAnswers(next);
+    writeDraft(view.practice.id, next);
+  };
 
   if (view?.status === 'submitted') return <><QuizResult data={view} onClose={() => setView(null)} /></>;
 
@@ -70,8 +100,7 @@ export default function PracticeQuizPage() {
       <>
         <h2>Luyện tập{view.practice.topic ? `: ${view.practice.topic}` : ''}</h2>
         {view.questions.map((q, i) => (
-          <QuestionCard key={q.id} index={i} question={q} selected={answers[q.id]}
-            onSelect={(id, idx) => setAnswers((a) => ({ ...a, [id]: idx }))} />
+          <QuestionCard key={q.id} index={i} question={q} selected={answers[q.id]} onSelect={select} />
         ))}
         {error && <p className="error">{error}</p>}
         <button className="btn" disabled={busy} onClick={submit}>
