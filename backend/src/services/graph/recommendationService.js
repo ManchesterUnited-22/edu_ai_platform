@@ -1,39 +1,39 @@
-// Chủ đề yếu (từ PostgreSQL) + chủ đề tiên quyết (từ graph) -> gợi ý ôn tập kèm chunk đã publish.
-// Graph tắt/lỗi thì tự dùng đường dự phòng tính trên PostgreSQL: người dùng vẫn nhận được gợi ý.
+// Chủ đề yếu (từ PostgreSQL) + chủ đề tiên quyết -> gợi ý ôn tập kèm chunk đã publish.
 import defaultPrisma from '../../config/db.js';
 import { getStudentProgress } from '../progress/progressService.js';
-import { runCypher, tryGraph } from './graphClient.js';
-import { loadChunkTopicPairs } from './graphSync.js';
 import { collectPrerequisites } from './prerequisiteService.js';
 
 const MAX_DEPTH = 4;
 const MAX_CHUNKS_PER_TOPIC = 2;
 const EXCERPT = 400;
 
-async function fromGraph(weakIds, deps) {
-  const prereqRows = await runCypher(
-    `MATCH path = (t:Topic)-[:CAN_BIET_TRUOC*1..${MAX_DEPTH}]->(p:Topic)
-     WHERE t.id IN $ids
-     RETURN t.id AS topicId, p.id AS id, min(length(path)) AS depth`,
-    { ids: weakIds },
-    deps,
-  );
-  const prereqOf = new Map();
-  for (const { topicId, id, depth } of prereqRows) {
-    if (!prereqOf.has(topicId)) prereqOf.set(topicId, []);
-    prereqOf.get(topicId).push({ id, depth });
+/** Các cặp {topicId, chunkId} của tài liệu ĐÃ PUBLISH, suy ra từ câu hỏi (topic + sourceChunkId). */
+async function loadChunkTopicPairs(prisma, documentWhere = {}) {
+  const questions = await prisma.question.findMany({
+    where: {
+      topic: { not: null },
+      sourceChunkId: { not: null },
+      sourceChunk: { document: { publishStatus: 'published', ...documentWhere } },
+    },
+    select: { classId: true, topic: true, sourceChunkId: true },
+  });
+  if (questions.length === 0) return [];
+
+  const topics = await prisma.topic.findMany({
+    where: { classId: { in: [...new Set(questions.map((q) => q.classId))] } },
+    select: { id: true, classId: true, name: true },
+  });
+  const idByKey = new Map(topics.map((t) => [`${t.classId}|${t.name}`, t.id]));
+
+  const pairs = new Map();
+  for (const q of questions) {
+    const topicId = idByKey.get(`${q.classId}|${q.topic}`);
+    if (topicId) pairs.set(`${topicId}|${q.sourceChunkId}`, { topicId, chunkId: q.sourceChunkId });
   }
-  const allIds = [...new Set([...weakIds, ...prereqRows.map((r) => r.id)])];
-  const chunkRows = await runCypher(
-    `MATCH (t:Topic)-[:CO_TRONG]->(c:Chunk) WHERE t.id IN $ids
-     RETURN t.id AS topicId, collect(c.id) AS chunkIds`,
-    { ids: allIds },
-    deps,
-  );
-  return { prereqOf, chunkIdsOf: new Map(chunkRows.map((r) => [r.topicId, r.chunkIds])) };
+  return [...pairs.values()];
 }
 
-async function fromPostgres(prisma, classId, weakIds, edges) {
+async function loadSource(prisma, classId, weakIds, edges) {
   const prereqOf = new Map(weakIds.map((id) => [id, collectPrerequisites(edges, id, MAX_DEPTH)]));
   const pairs = await loadChunkTopicPairs(prisma, { classId });
   const chunkIdsOf = new Map();
@@ -44,11 +44,11 @@ async function fromPostgres(prisma, classId, weakIds, edges) {
   return { prereqOf, chunkIdsOf };
 }
 
-export async function getRecommendations({ studentId, classId, useGraph = false }, deps = {}) {
+export async function getRecommendations({ studentId, classId }, deps = {}) {
   const prisma = deps.prisma ?? defaultPrisma;
 
   const { weakTopics } = await getStudentProgress({ studentId, classId }, deps);
-  if (weakTopics.length === 0) return { graphUsed: false, recommendations: [] };
+  if (weakTopics.length === 0) return { recommendations: [] };
 
   const [topics, edges] = await Promise.all([
     prisma.topic.findMany({ where: { classId }, select: { id: true, name: true } }),
@@ -61,11 +61,8 @@ export async function getRecommendations({ studentId, classId, useGraph = false 
   const nameById = new Map(topics.map((t) => [t.id, t.name]));
   const weakIds = weakTopics.map((w) => idByName.get(w.topic)).filter(Boolean);
 
-  let source = useGraph ? await tryGraph(() => fromGraph(weakIds, deps), 'truy vấn gợi ý') : null;
-  const graphUsed = source !== null;
-  source ??= await fromPostgres(prisma, classId, weakIds, edges);
+  const source = await loadSource(prisma, classId, weakIds, edges);
 
-  // Chunk lấy từ graph có thể đã cũ: luôn lọc lại theo Postgres, chỉ giữ tài liệu ĐANG published của lớp
   const wantedChunkIds = [...new Set([...source.chunkIdsOf.values()].flat())];
   const chunks = wantedChunkIds.length
     ? await prisma.chunk.findMany({
@@ -101,5 +98,5 @@ export async function getRecommendations({ studentId, classId, useGraph = false 
       materials,
     };
   });
-  return { graphUsed, recommendations };
+  return { recommendations };
 }

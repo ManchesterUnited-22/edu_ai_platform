@@ -1,7 +1,7 @@
 // Quan hệ CAN_BIET_TRUOC: thêm/xóa, chặn vòng lặp, truy vấn chủ đề tiên quyết nhiều bước
 import defaultPrisma from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
-import { runCypher, tryGraph } from './graphClient.js';
+
 
 const adjacency = (edges) => {
   const map = new Map();
@@ -73,15 +73,7 @@ export async function addPrerequisite({ classId, topicId, prerequisiteId }, deps
   }
 
   await prisma.topicPrerequisite.create({ data: { topicId, prerequisiteId } }); // trùng -> 409 (P2002)
-  await tryGraph(
-    () =>
-      runCypher(
-        'MATCH (a:Topic {id: $topicId}), (b:Topic {id: $prerequisiteId}) MERGE (a)-[:CAN_BIET_TRUOC]->(b)',
-        { topicId, prerequisiteId },
-        deps,
-      ),
-    'thêm cạnh CAN_BIET_TRUOC',
-  );
+  
 }
 
 export async function removePrerequisite({ classId, topicId, prerequisiteId }, deps = {}) {
@@ -90,13 +82,5 @@ export async function removePrerequisite({ classId, topicId, prerequisiteId }, d
     where: { topicId, prerequisiteId, topic: { classId } },
   });
   if (count === 0) throw new AppError('Không có quan hệ tiên quyết này', 404, 'PREREQUISITE_NOT_FOUND');
-  await tryGraph(
-    () =>
-      runCypher(
-        'MATCH (:Topic {id: $topicId})-[r:CAN_BIET_TRUOC]->(:Topic {id: $prerequisiteId}) DELETE r',
-        { topicId, prerequisiteId },
-        deps,
-      ),
-    'xóa cạnh CAN_BIET_TRUOC',
-  );
+ 
 }

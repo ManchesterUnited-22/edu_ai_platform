@@ -11,8 +11,6 @@
     "seed": "node scripts/seedDemoData.js",
     "reindex": "node scripts/reindexAll.js",
     "check-sync": "node scripts/checkSync.js",
-    "graph:rebuild": "node scripts/rebuildGraph.js",
-    "graph:check": "node scripts/checkGraphSync.js",
     "eval": "node ../evaluation/runEval.js",
     "lint": "eslint src"
   },
@@ -30,7 +28,6 @@
     "mammoth": "^1.8.0",
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",
-    "neo4j-driver": "^5.25.0",
     "node-cron": "^3.0.3",
     "nodemailer": "^10.5.0",
     "pdf-parse": "^1.1.1",

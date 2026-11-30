@@ -16,3 +16,5 @@ export const deleteDocument = (documentId) => client.delete(`/documents/${docume
 // Lấy file gốc dạng blob (axios gắn sẵn token đăng nhập, iframe thì không gắn được)
 export const fetchDocumentFile = (documentId) =>
   client.get(`/documents/${documentId}/file`, { responseType: 'blob' }).then((r) => r.data);
+export const updateChunk = (documentId, chunkId, text) =>
+  client.patch(`/documents/${documentId}/chunks/${chunkId}`, { text }).then((r) => r.data.document);

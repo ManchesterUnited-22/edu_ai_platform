@@ -13,14 +13,7 @@ services:
     ports: ["8001:8000"]
     volumes: ["./data/chroma:/chroma/chroma"]
 
-  neo4j:
-    image: neo4j:5
-    profiles: ["graph"]   # chỉ chạy khi: docker compose --profile graph up
-    environment:
-      NEO4J_AUTH: neo4j/edu_password
-    ports: ["7474:7474", "7687:7687"]
-    volumes: ["./data/neo4j:/data"]
-
+  
   backend:
     build: ./backend
     env_file: .env

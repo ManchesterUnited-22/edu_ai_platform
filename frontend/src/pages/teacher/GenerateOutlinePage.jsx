@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { contentAction, deleteContent, generateLectureOutline, generateOutline, getContent, listContents } from '../../api/contents.js';
+import { contentAction, deleteContent, generateLectureOutline, generateOutline, getContent, listContents, updateContent } from '../../api/contents.js';
 import { listDocuments } from '../../api/documents.js';
 import { errorMessage } from '../../api/client.js';
 import ContentBody from '../../components/editor/ContentBody.jsx';
+import ContentEditor from '../../components/editor/ContentEditor.jsx';
 import StatusBadge, { NEXT_ACTIONS } from '../../components/common/StatusBadge.jsx';
 
-function ContentItem({ item, onAction, onDelete, busy }) {
+function ContentItem({ item, onAction, onDelete, onChanged, busy }) {
   const [body, setBody] = useState(null);
+  const [editing, setEditing] = useState(null); // {title, body} khi đang sửa
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const toggle = async () => {
@@ -19,20 +22,53 @@ function ContentItem({ item, onAction, onDelete, busy }) {
     }
   };
 
+  const startEdit = async () => {
+    setError('');
+    try {
+      const full = await getContent(item.id);
+      setBody(null);
+      setEditing({ title: full.title, body: full.body });
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const save = async (patch) => {
+    setSaving(true);
+    setError('');
+    try {
+      await updateContent(item.id, patch);
+      setEditing(null);
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="card">
       <strong>{item.title}</strong>{' '}
       <small>{item.type === 'outline' ? 'Đề cương' : 'Outline bài giảng'} · v{item.version}</small>{' '}
       <StatusBadge status={item.status} />
-      <div className="row" style={{ marginTop: 8 }}>
-        <button className="btn btn-light" onClick={toggle}>{body ? 'Ẩn' : 'Xem'}</button>
-        {(NEXT_ACTIONS[item.status] ?? []).map(([action, label]) => (
-          <button key={action} className="btn" disabled={busy} onClick={() => onAction(item.id, action)}>{label}</button>
-        ))}
-        <button className="btn btn-light" disabled={busy} onClick={() => window.confirm('Xóa nội dung này?') && onDelete(item.id)}>Xóa</button>
-      </div>
+      {!editing && (
+        <div className="row" style={{ marginTop: 8 }}>
+          <button className="btn btn-light" onClick={toggle}>{body ? 'Ẩn' : 'Xem'}</button>
+          {item.status !== 'published' && (
+            <button className="btn btn-light" disabled={busy} onClick={startEdit}>Sửa</button>
+          )}
+          {(NEXT_ACTIONS[item.status] ?? []).map(([action, label]) => (
+            <button key={action} className="btn" disabled={busy} onClick={() => onAction(item.id, action)}>{label}</button>
+          ))}
+          <button className="btn btn-light" disabled={busy} onClick={() => window.confirm('Xóa nội dung này?') && onDelete(item.id)}>Xóa</button>
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
-      {body && <ContentBody type={item.type} body={body} />}
+      {editing && (
+        <ContentEditor type={item.type} item={editing} saving={saving} onSave={save} onCancel={() => setEditing(null)} />
+      )}
+      {body && !editing && <ContentBody type={item.type} body={body} />}
     </div>
   );
 }
@@ -123,6 +159,7 @@ export default function GenerateOutlinePage() {
           key={c.id}
           item={c}
           busy={busy}
+          onChanged={load}
           onAction={(id, action) => run(() => contentAction(id, action))}
           onDelete={(id) => run(() => deleteContent(id))}
         />

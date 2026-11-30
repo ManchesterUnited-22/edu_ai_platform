@@ -54,7 +54,7 @@ export default function ReviewSuggestionsPage() {
           )}
         </div>
       ))}
-      {data && <small>{data.graphUsed ? 'Gợi ý từ đồ thị chủ đề.' : 'Gợi ý từ dữ liệu lớp (đồ thị không bật).'}</small>}
+      
     </>
   );
 }

@@ -1,26 +1,7 @@
 // Chủ đề: CRUD trong PostgreSQL (nguồn gốc) + đồng bộ nút Topic / cạnh CHA_CUA sang Neo4j (best-effort)
 import defaultPrisma from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
-import { runCypher, tryGraph } from './graphClient.js';
 
-export async function upsertTopicNode({ id, name, classId, parentId }, deps = {}) {
-  await runCypher(
-    `MERGE (t:Topic {id: $id}) SET t.name = $name, t.classId = $classId
-     WITH t OPTIONAL MATCH (:Topic)-[r:CHA_CUA]->(t) DELETE r`,
-    { id, name, classId },
-    deps,
-  );
-  if (parentId) {
-    await runCypher(
-      'MATCH (p:Topic {id: $parentId}), (t:Topic {id: $id}) MERGE (p)-[:CHA_CUA]->(t)',
-      { id, parentId },
-      deps,
-    );
-  }
-}
-
-export const deleteTopicNode = (id, deps = {}) =>
-  runCypher('MATCH (t:Topic {id: $id}) DETACH DELETE t', { id }, deps);
 
 const notFound = () => new AppError('Không tìm thấy chủ đề', 404, 'TOPIC_NOT_FOUND');
 
@@ -62,7 +43,7 @@ export async function createTopic({ classId, name, parentId = null }, deps = {})
     data: { classId, name, parentId },
     select: { id: true, classId: true, name: true, parentId: true },
   });
-  await tryGraph(() => upsertTopicNode(topic, deps), 'tạo nút Topic');
+
   return topic;
 }
 
@@ -77,7 +58,7 @@ export async function updateTopic({ classId, topicId, name, parentId }, deps = {
     data: { ...(name !== undefined ? { name } : {}), ...(parentId !== undefined ? { parentId } : {}) },
     select: { id: true, classId: true, name: true, parentId: true },
   });
-  await tryGraph(() => upsertTopicNode(topic, deps), 'sửa nút Topic');
+  
   return topic;
 }
 
@@ -86,5 +67,5 @@ export async function deleteTopic({ classId, topicId }, deps = {}) {
   const existing = await prisma.topic.findFirst({ where: { id: topicId, classId }, select: { id: true } });
   if (!existing) throw notFound();
   await prisma.topic.delete({ where: { id: topicId } });
-  await tryGraph(() => deleteTopicNode(topicId, deps), 'xóa nút Topic');
+  
 }

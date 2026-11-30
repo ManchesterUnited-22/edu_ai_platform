@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { listDocuments } from '../../api/documents.js';
-import { bulkStatus, deleteQuestion, generateQuestions, listQuestions } from '../../api/questions.js';
+import { bulkStatus, deleteQuestion, generateQuestions, listQuestions, updateQuestion } from '../../api/questions.js';
+import ContentEditor from '../../components/editor/ContentEditor.jsx';
 import { errorMessage } from '../../api/client.js';
 import StatusBadge from '../../components/common/StatusBadge.jsx';
 import formatMath from '../../utils/formatMath.js';
@@ -21,7 +22,7 @@ export default function GenerateQuestionsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
-
+    const [editingId, setEditingId] = useState(null);
   const load = useCallback(async () => {
     try {
       const [d, q] = await Promise.all([listDocuments(classId), listQuestions(classId, filter || undefined)]);
@@ -63,7 +64,11 @@ export default function GenerateQuestionsPage() {
 
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const bulk = (action) => run(() => bulkStatus(classId, picked, action));
-
+    const saveQuestion = (id, patch) =>
+    run(async () => {
+      await updateQuestion(id, patch);
+      setEditingId(null);
+    });
   return (
     <>
       <Link to={`/teacher/classes/${classId}`}>← Quay lại lớp</Link>
@@ -106,31 +111,46 @@ export default function GenerateQuestionsPage() {
       </div>
 
       {questions?.length === 0 && <p>Chưa có câu hỏi nào.</p>}
-      {questions?.map((q) => (
+          {questions?.map((q) => (
         <div className="card" key={q.id}>
-          <label>
-            <input type="checkbox" checked={picked.includes(q.id)} onChange={() => toggle(q.id)} />{' '}
-            <strong>{formatMath(q.text)}</strong>
-          </label>{' '}
-          <StatusBadge status={q.status} />
-          <ul style={{ listStyle: 'none', paddingLeft: 0 }}>
-            {q.options.map((o, i) => (
-              <li key={i} className={i === q.correctIndex ? 'ok' : ''}>{LETTERS[i]}. {formatMath(o)}</li>
-            ))}
-          </ul>
-          <small>
-            {q.topic && `Chủ đề: ${q.topic} · `}Độ khó {q.difficulty}
-            {q.explanation && <><br />Lời giải: {formatMath(q.explanation)}</>}
-          </small>
-          <div>
-            <button
-              className="btn btn-light"
-              disabled={busy}
-              onClick={() => window.confirm('Xóa câu hỏi này?') && run(() => deleteQuestion(q.id))}
-            >
-              Xóa
-            </button>
-          </div>
+          {editingId === q.id ? (
+            <ContentEditor
+              type="question"
+              item={q}
+              saving={busy}
+              onSave={(patch) => saveQuestion(q.id, patch)}
+              onCancel={() => setEditingId(null)}
+            />
+          ) : (
+            <>
+              <label>
+                <input type="checkbox" checked={picked.includes(q.id)} onChange={() => toggle(q.id)} />{' '}
+                <strong>{formatMath(q.text)}</strong>
+              </label>{' '}
+              <StatusBadge status={q.status} />
+              <ul style={{ listStyle: 'none', paddingLeft: 0 }}>
+                {q.options.map((o, i) => (
+                  <li key={i} className={i === q.correctIndex ? 'ok' : ''}>{LETTERS[i]}. {formatMath(o)}</li>
+                ))}
+              </ul>
+              <small>
+                {q.topic && `Chủ đề: ${q.topic} · `}Độ khó {q.difficulty}
+                {q.explanation && <><br />Lời giải: {formatMath(q.explanation)}</>}
+              </small>
+              <div className="row">
+                {q.status !== 'published' && (
+                  <button className="btn btn-light" disabled={busy} onClick={() => setEditingId(q.id)}>Sửa</button>
+                )}
+                <button
+                  className="btn btn-light"
+                  disabled={busy}
+                  onClick={() => window.confirm('Xóa câu hỏi này?') && run(() => deleteQuestion(q.id))}
+                >
+                  Xóa
+                </button>
+              </div>
+            </>
+          )}
         </div>
       ))}
     </>

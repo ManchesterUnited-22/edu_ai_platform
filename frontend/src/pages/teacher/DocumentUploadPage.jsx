@@ -3,14 +3,14 @@ import { Link, useParams } from 'react-router-dom';
 import { deleteDocument, documentAction, listDocuments, uploadDocument } from '../../api/documents.js';
 import { errorMessage } from '../../api/client.js';
 import StatusBadge, { NEXT_ACTIONS } from '../../components/common/StatusBadge.jsx';
-
+import ChunkEditor from '../../components/documents/ChunkEditor.jsx';
 export default function DocumentUploadPage() {
   const { classId } = useParams();
   const [docs, setDocs] = useState(null);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
+  const [chunksOf, setChunksOf] = useState(null); // id tài liệu đang mở phần sửa đoạn
   const load = useCallback(
     () => listDocuments(classId).then(setDocs).catch((e) => setError(errorMessage(e))),
     [classId],
@@ -70,7 +70,13 @@ export default function DocumentUploadPage() {
                   {label}
                 </button>
               ))}
+            {d.processStatus === 'ready' && (
+              <button className="btn btn-light" onClick={() => setChunksOf(chunksOf === d.id ? null : d.id)}>
+                {chunksOf === d.id ? 'Ẩn các đoạn' : 'Xem/sửa đoạn'}
+              </button>
+            )}
             {['ready', 'failed'].includes(d.processStatus) && d.publishStatus !== 'published' && (
+
               <button className="btn btn-light" disabled={busy} onClick={() => run(() => documentAction(d.id, 'reprocess'))}>
                 Xử lý lại
               </button>
@@ -83,6 +89,7 @@ export default function DocumentUploadPage() {
               Xóa
             </button>
           </div>
+          {chunksOf === d.id && <ChunkEditor doc={d} onChanged={load} />}
         </div>
       ))}
     </>

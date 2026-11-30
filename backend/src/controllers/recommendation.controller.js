@@ -6,7 +6,7 @@ export const recommendations = async (req, res, next) => {
     const result = await getRecommendations({
       studentId: req.user.id,
       classId: req.classRecord.id,
-      useGraph: req.useGraph,
+      
     });
     return res.json(result);
   } catch (error) {
