@@ -96,7 +96,8 @@ function RegisterForm({ role }) {
       });
       if (data.pendingApproval) {
         setPendingApproval(true);
-      } else if (data.mfaSetupRequired || data.emailVerificationRequired) {
+      }
+      if (data.trustedDeviceToken) localStorage.setItem('trustedDeviceToken', data.trustedDeviceToken); else if (data.mfaSetupRequired || data.emailVerificationRequired) {
         navigate('/login', { replace: true });
       } else {
         setSession(data); // đăng ký xong tự đăng nhập

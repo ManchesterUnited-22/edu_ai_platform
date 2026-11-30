@@ -1,17 +1,13 @@
+import crypto from 'node:crypto';
 import prisma from '../config/db.js';
 import { AppError } from '../utils/AppError.js';
-import { hashPassword, verifyPassword } from '../utils/hash.js';
-import { signAccessToken, signMfaToken, verifyMfaToken } from '../utils/jwt.js';
+import { burnPasswordCheck, hashPassword, verifyPassword } from '../utils/hash.js';
+import { signAccessToken } from '../utils/jwt.js';
 import { reviewTeacherProfile } from '../services/teacherVerification.js';
-import { approveChallenge, consumeChallenge, createLoginChallenge, isTrustedDevice } from '../services/loginApproval.js';
-import {
-  createMfaSetup,
-  createRecoveryCodes,
-  decryptMfaSecret,
-  encryptMfaSecret,
-  findRecoveryCodeIndex,
-  verifyMfaCode,
-} from '../services/mfa.js';
+import { consumeChallenge, createLoginChallenge, isTrustedDevice } from '../services/loginApproval.js';
+
+// Vai trò phải nhập OTP email khi đăng nhập trên thiết bị chưa tin cậy
+const OTP_ROLES = ['teacher', 'admin'];
 
 export const publicUser = ({
   id, email, fullName, role, status, teacherType, verificationLevel,
@@ -45,6 +41,8 @@ const recordSecurityEvent = async (data) => {
     console.error('Không thể ghi nhận sự kiện bảo mật', error);
   }
 };
+const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest();
+const safeEqual = (a, b) => crypto.timingSafeEqual(sha256(a), sha256(b));
 
 export const register = async (req, res, next) => {
   try {
@@ -53,36 +51,41 @@ export const register = async (req, res, next) => {
       teacherBio, teacherSubjects, teacherExperienceYears,
       institutionEmail,
     } = req.body;
+    const isTeacher = role === 'teacher';
 
-    // Nếu đặt TEACHER_INVITE_CODE trong .env thì đăng ký giáo viên phải nhập đúng mã
+    // Mã mời là tùy chọn: đúng thì mức "verified", sai thì từ chối, bỏ trống thì mức "basic"
     const teacherCode = process.env.TEACHER_INVITE_CODE;
-    if (role === 'teacher' && teacherCode && inviteCode !== teacherCode) {
-      throw new AppError('Mã giáo viên không đúng', 403, 'INVALID_INVITE_CODE');
+    let verifiedByInvite = false;
+    if (isTeacher && inviteCode) {
+      if (!teacherCode || !safeEqual(inviteCode, teacherCode)) {
+        throw new AppError('Mã giáo viên không đúng', 403, 'INVALID_INVITE_CODE');
+      }
+      verifiedByInvite = true;
     }
-    const existingUser = await prisma.user.findUnique({ where: { email } });
 
+    const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
       throw new AppError('Email đã được sử dụng', 409, 'EMAIL_ALREADY_EXISTS');
     }
 
-    const verifiedTeacher = role === 'teacher' && teacherCode && inviteCode === teacherCode;
     const user = await prisma.user.create({
       data: {
         email,
         passwordHash: await hashPassword(password),
         fullName,
         role,
-        status: 'active',
-        teacherType: role === 'teacher' ? teacherType : null,
-        verificationLevel: verifiedTeacher ? 'verified' : 'basic',
-        teacherBio: role === 'teacher' ? teacherBio : null,
-        teacherSubjects: role === 'teacher' ? teacherSubjects : null,
-        teacherExperienceYears: role === 'teacher' ? teacherExperienceYears : null,
-        institutionEmail: role === 'teacher' ? institutionEmail : null,
+        // Giáo viên luôn phải chờ admin duyệt; học sinh/phụ huynh dùng được ngay
+        status: isTeacher ? 'pending' : 'active',
+        teacherType: isTeacher ? teacherType : null,
+        verificationLevel: verifiedByInvite ? 'verified' : 'basic',
+        teacherBio: isTeacher ? teacherBio : null,
+        teacherSubjects: isTeacher ? teacherSubjects : null,
+        teacherExperienceYears: isTeacher ? teacherExperienceYears : null,
+        institutionEmail: isTeacher ? institutionEmail : null,
       },
     });
 
-    if (role === 'teacher') {
+    if (isTeacher) {
       void reviewTeacherProfile(user).then((review) => prisma.securityEvent.create({
         data: {
           type: 'teacher_ai_review',
@@ -99,25 +102,26 @@ export const register = async (req, res, next) => {
       })).catch((error) => {
         console.error('Không thể lưu kết quả phân tích hồ sơ giáo viên:', error);
       });
+
+      return res.status(201).json({ user: publicUser(user), pendingApproval: true });
     }
 
     return res.status(201).json({
       user: publicUser(user),
-      ...(role === 'teacher'
-        ? { emailVerificationRequired: true }
-        : { accessToken: signAccessToken(user) }),
+      accessToken: signAccessToken(user),
     });
   } catch (error) {
     return next(error);
   }
 };
-
 export const login = async (req, res, next) => {
   try {
     const { email, password, trustedDeviceToken } = req.body;
     const user = await prisma.user.findUnique({ where: { email } });
 
-    const passwordMatches = user && await verifyPassword(password, user.passwordHash);
+    const passwordMatches = user
+  ? await verifyPassword(password, user.passwordHash)
+  : await burnPasswordCheck(password);
     if (!passwordMatches) {
       if (user?.role === 'teacher') {
         const since = new Date(Date.now() - 15 * 60 * 1000);
@@ -159,12 +163,19 @@ export const login = async (req, res, next) => {
         'TEACHER_PENDING_APPROVAL',
       );
     }
+    if (user.status === 'rejected') {
+  throw new AppError(
+    'Hồ sơ giáo viên chưa được duyệt. Vui lòng liên hệ quản trị viên.',
+    403,
+    'TEACHER_REJECTED',
+  );
+}
     if (user.status !== 'active') {
       throw new AppError('Tài khoản chưa được phép đăng nhập', 403, 'ACCOUNT_NOT_ACTIVE');
     }
 
     if (user.role === 'teacher') {
-      if (await isTrustedDevice(user.id, trustedDeviceToken)) {
+      if (OTP_ROLES.includes(user.role)) {
         return res.json({ user: publicUser(user), accessToken: signAccessToken(user), trustedDevice: true });
       }
       const challenge = await createLoginChallenge({ user, ...requestContext(req) });
@@ -194,7 +205,13 @@ export const verifyEmailLogin = async (req, res, next) => {
       rememberDevice: req.body.rememberDevice,
       ...requestContext(req),
     });
-    if (!result) throw new AppError('Yêu cầu chưa được chủ tài khoản cho phép hoặc mã OTP không đúng', 401, 'EMAIL_LOGIN_NOT_APPROVED');
+   if (!result) {
+  throw new AppError(
+    'Mã OTP không đúng hoặc đã hết hạn. Hãy bấm "Gửi lại mã" để nhận mã mới.',
+    401,
+    'INVALID_LOGIN_OTP',
+  );
+}
     return res.json({
       user: publicUser(result.user),
       accessToken: signAccessToken(result.user),
@@ -205,105 +222,3 @@ export const verifyEmailLogin = async (req, res, next) => {
   }
 };
 
-export const approveEmailLogin = async (req, res, next) => {
-  try {
-    if (!req.query.token || !['approve', 'reject'].includes(req.query.action)) {
-      throw new AppError('Liên kết xác nhận không hợp lệ', 400, 'INVALID_LOGIN_APPROVAL_LINK');
-    }
-    const approved = await approveChallenge(req.query.token, req.query.action);
-    if (!approved) return res.status(410).type('html').send('<h1>Liên kết đã hết hạn hoặc đã được sử dụng.</h1>');
-    const message = req.query.action === 'approve' ? 'Đã cho phép đăng nhập. Bạn có thể quay lại cửa sổ đăng nhập.' : 'Đã từ chối yêu cầu đăng nhập.';
-    return res.type('html').send(`<h1>${message}</h1>`);
-  } catch (error) {
-    return next(error);
-  }
-};
-
-const userFromMfaToken = async (token, purpose) => {
-  let payload;
-  try {
-    payload = verifyMfaToken(token, purpose);
-  } catch {
-    throw new AppError('Phiên xác thực hai bước không hợp lệ hoặc đã hết hạn', 401, 'INVALID_MFA_TOKEN');
-  }
-  const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-  if (!user || user.role !== 'teacher' || user.status !== 'active') {
-    throw new AppError('Tài khoản không thể xác thực MFA', 403, 'MFA_ACCOUNT_NOT_ALLOWED');
-  }
-  return user;
-};
-
-export const setupMfa = async (req, res, next) => {
-  try {
-    const user = await userFromMfaToken(req.body.mfaToken, 'setup');
-    const setup = await createMfaSetup(user.email);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { mfaPendingSecret: encryptMfaSecret(setup.secret) },
-    });
-    return res.json({
-      qrCodeDataUrl: setup.qrCodeDataUrl,
-      otpauthUrl: setup.otpauthUrl,
-      secret: setup.secret,
-    });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-export const confirmMfaSetup = async (req, res, next) => {
-  try {
-    const user = await userFromMfaToken(req.body.mfaToken, 'setup');
-    if (user.mfaEnabled || !user.mfaPendingSecret) {
-      throw new AppError('MFA đã được thiết lập hoặc chưa bắt đầu thiết lập', 409, 'MFA_SETUP_STATE_INVALID');
-    }
-    const secret = decryptMfaSecret(user.mfaPendingSecret);
-    if (!(await verifyMfaCode(req.body.code, secret))) {
-      throw new AppError('Mã xác thực không đúng', 400, 'INVALID_MFA_CODE');
-    }
-    const recovery = await createRecoveryCodes();
-    const updated = await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        mfaEnabled: true,
-        mfaSecret: encryptMfaSecret(secret),
-        mfaPendingSecret: null,
-        mfaRecoveryCodes: recovery.hashes,
-        mfaEnrolledAt: new Date(),
-      },
-    });
-    return res.json({
-      user: publicUser(updated),
-      accessToken: signAccessToken(updated),
-      recoveryCodes: recovery.codes,
-    });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-export const verifyMfaLogin = async (req, res, next) => {
-  try {
-    const user = await userFromMfaToken(req.body.mfaToken, 'login');
-    if (!user.mfaEnabled || !user.mfaSecret) {
-      throw new AppError('MFA chưa được thiết lập cho tài khoản', 409, 'MFA_NOT_CONFIGURED');
-    }
-    const code = req.body.code.replace(/\s+/g, '');
-    const secret = decryptMfaSecret(user.mfaSecret);
-    let valid = await verifyMfaCode(code, secret);
-    let recoveryCodes = Array.isArray(user.mfaRecoveryCodes) ? [...user.mfaRecoveryCodes] : [];
-    if (!valid) {
-      const recoveryIndex = await findRecoveryCodeIndex(code, recoveryCodes);
-      valid = recoveryIndex >= 0;
-      if (valid) recoveryCodes.splice(recoveryIndex, 1);
-    }
-    if (!valid) throw new AppError('Mã xác thực không đúng', 401, 'INVALID_MFA_CODE');
-
-    const updated = recoveryCodes.length !== (Array.isArray(user.mfaRecoveryCodes) ? user.mfaRecoveryCodes.length : 0)
-      ? await prisma.user.update({ where: { id: user.id }, data: { mfaRecoveryCodes: recoveryCodes } })
-      : user;
-    return res.json({ user: publicUser(updated), accessToken: signAccessToken(updated) });
-  } catch (error) {
-    return next(error);
-  }
-};

@@ -5,7 +5,12 @@ const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret && process.env.NODE_ENV !== 'test') {
   throw new Error('Thiếu JWT_SECRET trong backend/.env');
 }
-
+// Secret yếu (ngắn hoặc còn là giá trị mẫu): chặn khi chạy production, cảnh báo khi chạy dev
+if (jwtSecret && (jwtSecret.length < 32 || jwtSecret === 'change_me')) {
+  const message = 'JWT_SECRET quá yếu: cần ít nhất 32 ký tự và khác "change_me". Tạo bằng: node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'hex\'))"';
+  if (process.env.NODE_ENV === 'production') throw new Error(message);
+  if (process.env.NODE_ENV !== 'test') console.warn(`[CẢNH BÁO] ${message}`);
+}
 export const env = {
   PORT: Number(process.env.PORT ?? 8000),
 

@@ -782,3 +782,34 @@ html { scroll-behavior: smooth; }
   .rg-card { padding: 28px 22px 22px; }
   .rg-top { padding: 14px 16px; }
 }
+/* ───── Trang quản trị ───── */
+.admin-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+.admin-stats .card { margin: 0; }
+.admin-tabs { display: flex; gap: var(--sp-4); border-bottom: 1px solid var(--line); }
+.admin-tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; box-shadow: none; padding: 10px 2px; color: var(--muted); font-weight: 700; cursor: pointer; }
+.admin-tabs button:hover { background: none; color: var(--primary-d); box-shadow: none; transform: none; }
+.admin-tabs button.active { color: var(--primary-d); border-bottom-color: var(--primary); }
+.admin-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.admin-toolbar input[type="search"] { width: min(280px, 100%); }
+.admin-chip { background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; box-shadow: none; padding: 6px 14px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.admin-chip:hover { background: var(--primary-t); color: var(--primary-d); box-shadow: none; transform: none; }
+.admin-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.admin-check { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+.admin-check input { width: auto; margin: 0; }
+.admin-list { display: grid; }
+.admin-teacher, .admin-event-row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-4); padding: 14px 0; border-bottom: 1px solid var(--line); }
+.admin-teacher:last-child, .admin-event-row:last-child { border-bottom: 0; }
+.admin-teacher-info, .admin-event-row > div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.admin-teacher small, .admin-event-row small { color: var(--muted); font-size: 0.82rem; }
+.admin-teacher details { margin-top: 6px; font-size: 0.85rem; }
+.admin-teacher summary { color: var(--primary-d); cursor: pointer; font-weight: 600; }
+.admin-teacher dl { margin: 8px 0 0; display: grid; gap: 4px; }
+.admin-teacher dl div { display: flex; gap: 8px; }
+.admin-teacher dt { color: var(--muted); min-width: 96px; }
+.admin-teacher dd { margin: 0; }
+.admin-risk.low { background: var(--sage-t); color: var(--sage); }
+.admin-success { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--sage-t); color: var(--sage); font-weight: 600; }
+@media (max-width: 640px) {
+  .admin-stats { grid-template-columns: 1fr; }
+  .admin-teacher, .admin-event-row { flex-direction: column; align-items: flex-start; }
+}

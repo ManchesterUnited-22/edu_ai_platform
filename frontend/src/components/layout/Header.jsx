@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
 import { useAuthStore } from '../../store/authStore.js';
 import { homeFor } from '../../pages/auth/LoginPage.jsx';
-const ROLE = { student: 'Học sinh', teacher: 'Giáo viên', parent: 'Phụ huynh' };
+const ROLE = { admin: 'Quản trị viên',student: 'Học sinh', teacher: 'Giáo viên', parent: 'Phụ huynh' };
 
 // Trang đích của ô tìm kiếm và nút thông báo theo vai trò
 const SEARCH_TO = {
+  admin: '/admin',
   student: '/student/materials',
   teacher: '/teacher/classes',
   parent: '/parent',
@@ -69,6 +70,7 @@ export default function Header() {
               placeholder="Tìm kiếm tài liệu, lớp học, chủ đề..."
               aria-label="Tìm kiếm"
             />
+            style={user.role === 'admin' ? { visibility: 'hidden' } : undefined}
           </form>
 
           <div className="header-right">
@@ -78,6 +80,7 @@ export default function Header() {
               aria-label="Thông báo"
               title="Thông báo"
               onClick={() => BELL_TO[user.role] && navigate(BELL_TO[user.role])}
+              style={user.role === 'admin' ? { visibility: 'hidden' } : undefined}
             >
               <Icon name="bell" />
             </button>

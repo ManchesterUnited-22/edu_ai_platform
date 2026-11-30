@@ -36,6 +36,11 @@ export const authenticate = async (req, res, next) => {
         status: true,
         mfaEnabled: true,
         verificationLevel: true,
+                teacherType: true,
+        teacherBio: true,
+        teacherSubjects: true,
+        teacherExperienceYears: true,
+        institutionEmail: true,
         createdAt: true,
       },
     });

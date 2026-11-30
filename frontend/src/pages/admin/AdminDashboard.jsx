@@ -1,162 +1,221 @@
 import { useEffect, useState } from 'react';
-import {
-  listSecurityEvents,
-  listTeacherAiReviews,
-  listTeacherApprovals,
-  listTeacherVerifications,
-  openTeacherVerificationDocument,
-  reviewTeacher,
-  reviewTeacherVerification,
-  runTeacherAiReview,
-} from '../../api/admin.js';
+import { listSecurityEvents, listTeachers, reviewTeacher } from '../../api/admin.js';
 import Loading from '../../components/common/Loading.jsx';
 
-const eventLabels = {
-  failed_teacher_login: 'Đăng nhập sai vào tài khoản giáo viên',
-  teacher_role_misuse: 'Tài khoản đã xác định cố dùng chức năng giáo viên',
-  pending_teacher_access: 'Giáo viên chưa được duyệt cố đăng nhập',
-  teacher_ai_review: 'Phân tích hồ sơ giáo viên',
-  teacher_verification_document_view: 'Admin đã mở giấy tờ xác minh giáo viên',
+const TEACHER_TYPES = {
+  institution: 'Trường học / trung tâm',
+  independent: 'Gia sư / giáo viên tự do',
+  online: 'Giáo viên online',
 };
 
+const EVENT_LABELS = {
+  failed_teacher_login: 'Đăng nhập sai vào tài khoản giáo viên',
+  teacher_role_misuse: 'Tài khoản cố dùng chức năng giáo viên',
+  pending_teacher_access: 'Giáo viên chưa được duyệt cố truy cập',
+  teacher_verification_document_view: 'Admin đã mở giấy tờ xác minh',
+};
+
+const FILTERS = [
+  { key: 'pending', label: 'Chờ duyệt', empty: 'Không có giáo viên nào đang chờ duyệt.' },
+  { key: 'approved', label: 'Đã duyệt', empty: 'Chưa có giáo viên nào được duyệt.' },
+  { key: 'rejected', label: 'Đã từ chối', empty: 'Chưa từ chối giáo viên nào.' },
+];
+
+const ALERT_SCORE = 50;
+
+const groupOf = (teacher) => {
+  if (teacher.status !== 'active') return 'rejected';
+  return teacher.verificationLevel === 'basic' ? 'pending' : 'approved';
+};
+
+const riskOf = (score) => {
+  if (score >= 70) return { label: 'Rủi ro cao', className: 'high' };
+  if (score >= ALERT_SCORE) return { label: 'Cần chú ý', className: 'medium' };
+  return { label: 'Bình thường', className: 'low' };
+};
+
+const errorOf = (e, fallback) => e.response?.data?.error?.message ?? fallback;
+
+function TeacherRow({ teacher, busy, onReview }) {
+  const group = groupOf(teacher);
+  const details = [
+    ['Email trường', teacher.institutionEmail],
+    ['Môn dạy', teacher.teacherSubjects],
+    ['Kinh nghiệm', teacher.teacherExperienceYears != null ? `${teacher.teacherExperienceYears} năm` : null],
+    ['Giới thiệu', teacher.teacherBio],
+  ].filter(([, value]) => value);
+
+  return (
+    <article className="admin-teacher">
+      <div className="admin-teacher-info">
+        <strong>{teacher.fullName}</strong>
+        <small>{teacher.email}</small>
+        <small>
+          {TEACHER_TYPES[teacher.teacherType] ?? 'Chưa chọn loại hình'}
+          {' · Đăng ký '}
+          {new Date(teacher.createdAt).toLocaleDateString('vi-VN')}
+        </small>
+        {details.length > 0 && (
+          <details>
+            <summary>Xem hồ sơ</summary>
+            <dl>
+              {details.map(([label, value]) => (
+                <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+              ))}
+            </dl>
+          </details>
+        )}
+      </div>
+      {group !== 'approved' && (
+        <div className="row">
+          <button type="button" className="btn" disabled={busy} onClick={() => onReview(teacher, 'approve')}>
+            {group === 'rejected' ? 'Duyệt lại' : 'Duyệt'}
+          </button>
+          {group === 'pending' && (
+            <button type="button" className="btn btn-light" disabled={busy} onClick={() => onReview(teacher, 'reject')}>
+              Từ chối
+            </button>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
 export default function AdminDashboard() {
-  const [approvals, setApprovals] = useState(null);
+  const [teachers, setTeachers] = useState(null);
   const [events, setEvents] = useState([]);
-  const [aiReviews, setAiReviews] = useState([]);
-  const [verificationQueue, setVerificationQueue] = useState([]);
+  const [tab, setTab] = useState('teachers');
+  const [filter, setFilter] = useState('pending');
+  const [keyword, setKeyword] = useState('');
+  const [alertsOnly, setAlertsOnly] = useState(false);
+  const [busyId, setBusyId] = useState('');
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
-  const load = () => Promise.all([listTeacherApprovals(), listSecurityEvents(), listTeacherAiReviews(), listTeacherVerifications()])
-    .then(([nextApprovals, nextEvents, nextAiReviews, nextQueue]) => {
-      setApprovals(nextApprovals);
+  const load = async () => {
+    try {
+      const [nextTeachers, nextEvents] = await Promise.all([listTeachers(), listSecurityEvents()]);
+      setTeachers(nextTeachers);
       setEvents(nextEvents);
-      setAiReviews(nextAiReviews);
-      setVerificationQueue(nextQueue);
-    })
-    .catch((e) => setError(e.response?.data?.error?.message ?? 'Không tải được dữ liệu admin'));
+      setError('');
+    } catch (e) {
+      setError(errorOf(e, 'Không tải được dữ liệu quản trị'));
+    }
+  };
 
   useEffect(() => { load(); }, []);
 
-  const act = async (id, action) => {
+  const review = async (teacher, action) => {
+    if (action === 'reject' && !window.confirm(`Từ chối ${teacher.fullName}? Tài khoản này sẽ không đăng nhập được.`)) return;
+    setBusyId(teacher.id);
+    setNotice('');
     try {
-      await reviewTeacher(id, action);
+      const result = await reviewTeacher(teacher.id, action);
       await load();
+      setNotice(`${result.message}: ${teacher.fullName}`);
     } catch (e) {
-      setError(e.response?.data?.error?.message ?? 'Không thể cập nhật yêu cầu');
+      setError(errorOf(e, 'Không thể cập nhật tài khoản'));
+    } finally {
+      setBusyId('');
     }
   };
 
-  const runAiReview = async (id) => {
-    try {
-      await runTeacherAiReview(id);
-      await load();
-    } catch (e) {
-      setError(e.response?.data?.error?.message ?? 'Không thể phân tích hồ sơ bằng AI');
-    }
-  };
+  if (!teachers) {
+    if (!error) return <Loading text="Đang tải khu vực quản trị..." />;
+    return (
+      <div className="card">
+        <p className="error">{error}</p>
+        <button type="button" className="btn" onClick={load}>Thử lại</button>
+      </div>
+    );
+  }
 
-  const actVerification = async (id, action) => {
-    try {
-      await reviewTeacherVerification(id, action);
-      await load();
-    } catch (e) {
-      setError(e.response?.data?.error?.message ?? 'Không thể cập nhật hồ sơ xác minh');
-    }
-  };
+  const counts = { pending: 0, approved: 0, rejected: 0 };
+  teachers.forEach((teacher) => { counts[groupOf(teacher)] += 1; });
+  const alerts = events.filter((event) => event.riskScore >= ALERT_SCORE);
 
-  const openDocument = async (verificationId, documentId) => {
-    try {
-      const url = await openTeacherVerificationDocument(verificationId, documentId);
-      window.open(url, '_blank', 'noopener,noreferrer');
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (e) {
-      setError(e.response?.data?.error?.message ?? 'Không thể mở giấy tờ xác minh');
-    }
-  };
-
-  if (error) return <p className="error">{error}</p>;
-  if (!approvals) return <Loading text="Đang tải khu vực quản trị..." />;
+  const search = keyword.trim().toLowerCase();
+  const shownTeachers = teachers.filter((teacher) => groupOf(teacher) === filter
+    && `${teacher.fullName} ${teacher.email}`.toLowerCase().includes(search));
+  const shownEvents = alertsOnly ? alerts : events;
 
   return (
     <div className="admin-page">
       <div className="dash-head">
-        <div><span className="form-kicker">KHU VỰC QUẢN TRỊ</span><h2>Duyệt tài khoản giáo viên</h2><p className="dash-muted">Admin quyết định cuối cùng. AI chỉ đưa ra gợi ý rủi ro để tham khảo.</p></div>
+        <div>
+          <h2>Quản trị hệ thống</h2>
+          <p className="dash-muted">Duyệt tài khoản giáo viên và theo dõi hoạt động đăng nhập.</p>
+        </div>
+        <button type="button" className="btn btn-light" onClick={load}>Tải lại</button>
       </div>
-      <section className="card admin-notice"><strong>Nguyên tắc cảnh báo</strong><span>Đăng nhập sai chỉ hiển thị IP, thiết bị và thời gian. Tên/email chỉ hiện khi hệ thống xác định được tài khoản đã đăng nhập.</span></section>
-      <section className="card">
-        <div className="card-head"><h3>Hồ sơ chờ duyệt ({approvals.length})</h3></div>
-        {approvals.length === 0 ? <p className="empty">Chưa có hồ sơ giáo viên nào đang chờ duyệt.</p> : (
-          <div className="admin-approval-list">
-            {approvals.map(({ user, aiRiskSuggestion }) => (
-              <article className="admin-approval" key={user.id}>
-                <div><strong>{user.fullName}</strong><small>{user.email} · {user.institutionEmail ?? 'chưa có email trường'} · {user.teacherType ?? 'chưa phân loại'} · {user.verificationLevel ?? 'basic'} · đăng ký {new Date(user.createdAt).toLocaleDateString('vi-VN')}</small></div>
-                <span className={`admin-risk ${aiRiskSuggestion.score >= 60 ? 'high' : ''}`}>Bảo mật: {aiRiskSuggestion.label} ({aiRiskSuggestion.score}/100)</span>
-                <div className="row"><button className="btn" onClick={() => act(user.id, 'approve')}>Duyệt</button><button className="btn btn-light" onClick={() => act(user.id, 'reject')}>Từ chối</button></div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-      <section className="card">
-        <div className="card-head"><h3>Hồ sơ giấy tờ cần xử lý ({verificationQueue.length})</h3></div>
-        {verificationQueue.length === 0 ? <p className="empty">Chưa có hồ sơ giấy tờ cần Admin xem xét.</p> : (
-          <div className="admin-approval-list">
-            {verificationQueue.map((item) => (
-              <article className="admin-approval" key={item.id}>
-                <div>
-                  <strong>{item.user.fullName}</strong>
-                  <small>{item.user.email} · {item.track} · {item.documents.length} giấy tờ · MFA {item.user.mfaEnabled ? 'đã bật' : 'chưa bật'}</small>
-                  <small>{Array.isArray(item.aiReasons) ? item.aiReasons.join(' ') : 'Chưa có nhận xét AI'}</small>
-                  <small>{item.documents.map((document) => <button className="btn btn-light" type="button" key={document.id} onClick={() => openDocument(item.id, document.id)}>{document.kind}: {document.fileName}</button>)}</small>
-                </div>
-                <span className={`admin-risk ${item.aiLabel === 'high' ? 'high' : ''}`}>
-                  {item.aiSource === 'gemini' ? 'Gemini' : 'Luật dự phòng'}: {item.aiLabel ?? 'chưa có'} ({item.aiScore ?? 0}/100)
-                </span>
-                <div className="row">
-                  <button className="btn" onClick={() => actVerification(item.id, 'approve')}>Duyệt Verified</button>
-                  <button className="btn btn-light" onClick={() => actVerification(item.id, 'needs_more_information')}>Yêu cầu bổ sung</button>
-                  <button className="btn btn-light" onClick={() => actVerification(item.id, 'reject')}>Từ chối</button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-      <section className="card">
-        <div className="card-head"><h3>Phân loại hồ sơ bằng AI ({aiReviews.length})</h3></div>
-        <p className="dash-muted">AI chỉ đề xuất, không tự động cấp quyền hoặc từ chối giáo viên.</p>
-        <div className="admin-approval-list">
-          {aiReviews.map(({ user, review }) => {
-            const metadata = review?.metadata ?? {};
-            return (
-              <article className="admin-approval" key={user.id}>
-                <div>
-                  <strong>{user.fullName}</strong>
-                  <small>{user.email} · {user.teacherType ?? 'chưa phân loại'} · hiện tại: {user.verificationLevel ?? 'basic'}</small>
-                </div>
-                {review ? (
-                  <span className={`admin-risk ${review.riskScore >= 60 ? 'high' : ''}`}>
-                    {metadata.source === 'gemini' ? 'Gemini' : 'Luật dự phòng'}: đề xuất {metadata.recommendedLevel ?? 'basic'} ({review.riskScore}/100)
-                  </span>
-                ) : <span className="tag">Chưa phân tích</span>}
-                <button className="btn btn-light" onClick={() => runAiReview(user.id)}>Phân tích lại</button>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-      <section className="card">
-        <div className="card-head"><h3>Sự kiện bảo mật gần đây</h3></div>
-        <div className="admin-events">
-          {events.length === 0 ? <p className="empty">Chưa có sự kiện đáng chú ý.</p> : events.map((event) => (
-            <div className="admin-event" key={event.id}>
-              <span className="admin-event-dot" />
-              <div><strong>{eventLabels[event.type] ?? event.type}</strong><small>{event.targetUser ? `${event.targetUser.fullName} · ${event.targetUser.email}` : event.actorUser ? `${event.actorUser.fullName} · ${event.actorUser.email}` : `IP ${event.ipAddress ?? 'không xác định'}`} · {new Date(event.createdAt).toLocaleString('vi-VN')}</small></div>
-              <span className="tag">Rủi ro {event.riskScore}/100</span>
+
+      <div className="admin-stats">
+        <div className="card stat-card peach"><span className="stat-top">Giáo viên chờ duyệt</span><div className="stat-value">{counts.pending}</div></div>
+        <div className="card stat-card mint"><span className="stat-top">Giáo viên đã duyệt</span><div className="stat-value">{counts.approved}</div></div>
+        <div className="card stat-card lavender"><span className="stat-top">Cảnh báo bảo mật</span><div className="stat-value">{alerts.length}</div></div>
+      </div>
+
+      {error && <p className="error" role="alert">{error}</p>}
+      {notice && <p className="admin-success" role="status">{notice}</p>}
+
+      <div className="admin-tabs">
+        <button type="button" className={tab === 'teachers' ? 'active' : ''} onClick={() => setTab('teachers')}>Giáo viên</button>
+        <button type="button" className={tab === 'security' ? 'active' : ''} onClick={() => setTab('security')}>Nhật ký bảo mật</button>
+      </div>
+
+      {tab === 'teachers' ? (
+        <section className="card">
+          <div className="admin-toolbar">
+            <div className="row">
+              {FILTERS.map(({ key, label }) => (
+                <button type="button" key={key} className={`admin-chip ${filter === key ? 'active' : ''}`} onClick={() => setFilter(key)}>
+                  {label} ({counts[key]})
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
+            <input type="search" value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm theo tên hoặc email" aria-label="Tìm giáo viên" />
+          </div>
+          {shownTeachers.length === 0 ? (
+            <p className="empty">{search ? 'Không tìm thấy giáo viên phù hợp.' : FILTERS.find((f) => f.key === filter).empty}</p>
+          ) : (
+            <div className="admin-list">
+              {shownTeachers.map((teacher) => (
+                <TeacherRow key={teacher.id} teacher={teacher} busy={busyId === teacher.id} onReview={review} />
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="card">
+          <div className="admin-toolbar">
+            <span className="dash-muted">100 sự kiện gần nhất</span>
+            <label className="admin-check">
+              <input type="checkbox" checked={alertsOnly} onChange={(e) => setAlertsOnly(e.target.checked)} />
+              Chỉ hiện cảnh báo
+            </label>
+          </div>
+          {shownEvents.length === 0 ? <p className="empty">Chưa có sự kiện nào.</p> : (
+            <div className="admin-list">
+              {shownEvents.map((event) => {
+                const person = event.targetUser ?? event.actorUser;
+                const risk = riskOf(event.riskScore);
+                return (
+                  <div className="admin-event-row" key={event.id}>
+                    <div>
+                      <strong>{EVENT_LABELS[event.type] ?? event.type}</strong>
+                      <small>{person ? `${person.fullName} · ${person.email}` : 'Không xác định tài khoản'}</small>
+                      <small>{new Date(event.createdAt).toLocaleString('vi-VN')} · IP {event.ipAddress ?? 'không xác định'}</small>
+                      {Array.isArray(event.riskReasons) && event.riskReasons.length > 0 && <small>{event.riskReasons.join('. ')}</small>}
+                    </div>
+                    <span className={`admin-risk ${risk.className}`}>{risk.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

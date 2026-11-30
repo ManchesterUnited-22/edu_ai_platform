@@ -5,7 +5,7 @@ import { errorMessage } from '../../api/client.js';
 import { useAuthStore } from '../../store/authStore.js';
 
 export const homeFor = (role) =>
-  ({ parent: '/parent', student: '/student', teacher: '/teacher' })[role] ?? '/login';
+  ({ admin: '/admin', parent: '/parent', student: '/student', teacher: '/teacher' })[role] ?? '/login';
 
 export default function LoginPage() {
   const { user, setSession } = useAuthStore();

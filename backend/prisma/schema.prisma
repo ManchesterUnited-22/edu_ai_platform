@@ -151,6 +151,7 @@ model LoginChallenge {
   ipAddress     String?
   userAgent     String?
   deviceLabel   String?
+  attempts      Int                   @default(0)
   expiresAt     DateTime
   approvedAt    DateTime?
   usedAt        DateTime?

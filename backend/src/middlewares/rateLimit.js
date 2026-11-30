@@ -38,6 +38,45 @@ export const generationRateLimiter = rateLimit({
       ),
     ),
 });
+const inTest = () => process.env.NODE_ENV === 'test';
+const emailOf = (req) => String(req.body?.email ?? '').trim().toLowerCase();
+
+/** Đăng nhập: tối đa LOGIN_FAILS_PER_15MIN lần SAI / 15 phút cho mỗi cặp (IP, email). Đăng nhập đúng không bị tính. */
+const LOGIN_FAILS_PER_15MIN = Number(process.env.LOGIN_FAILS_PER_15MIN ?? 8);
+export const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: LOGIN_FAILS_PER_15MIN,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: inTest,
+  keyGenerator: (req) => `${req.ip}|${emailOf(req)}`,
+  handler: (req, res, next) =>
+    next(new AppError('Bạn đăng nhập sai quá nhiều lần, hãy thử lại sau 15 phút.', 429, 'RATE_LIMITED')),
+});
+
+/** Đăng ký: tối đa REGISTER_PER_HOUR tài khoản / giờ cho mỗi IP (đủ rộng cho một phòng máy trường học). */
+const REGISTER_PER_HOUR = Number(process.env.REGISTER_PER_HOUR ?? 30);
+export const registerRateLimiter = rateLimit({
+  windowMs: 60 * 60_000,
+  limit: REGISTER_PER_HOUR,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: inTest,
+  handler: (req, res, next) =>
+    next(new AppError('Có quá nhiều lượt đăng ký từ địa chỉ này, hãy thử lại sau.', 429, 'RATE_LIMITED')),
+});
+
+/** Nhập mã OTP: tối đa 20 lần / 15 phút cho mỗi IP (ngoài ra mỗi mã OTP chỉ được thử 5 lần). */
+export const otpRateLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: inTest,
+  handler: (req, res, next) =>
+    next(new AppError('Bạn nhập mã OTP quá nhiều lần, hãy thử lại sau 15 phút.', 429, 'RATE_LIMITED')),
+});
 /** Nhập mã liên kết: tối đa 10 lần / 15 phút cho mỗi phụ huynh, chống dò mã. */
 export const linkCodeRateLimiter = rateLimit({
   windowMs: 15 * 60_000,

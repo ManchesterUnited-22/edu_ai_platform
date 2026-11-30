@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const password = z.string().min(8).max(128);
+const password = z.string().min(8).max(72);
 const email = z.string().trim().toLowerCase().email().max(254);
 
 export const registerSchema = z.object({
@@ -21,7 +21,7 @@ export const registerSchema = z.object({
 
 export const loginSchema = z.object({
   email,
-  password,
+ password: z.string().min(1).max(128),
   trustedDeviceToken: z.string().min(20).max(128).optional(),
 });
 
@@ -39,7 +39,7 @@ export const verificationSchema = z.object({
 
 export const emailLoginChallengeSchema = z.object({
   challengeToken: z.string().min(40).max(128),
-  code: z.string().trim().length(6),
+  code: z.string().trim().regex(/^\d{6}$/, 'Mã OTP gồm 6 chữ số'),
   rememberDevice: z.boolean().default(true),
 });
 
