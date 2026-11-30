@@ -1,6 +1,13 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 
+const expiresInFor = (role) =>
+  ({
+    student: env.JWT_EXPIRES_STUDENT,
+    parent: env.JWT_EXPIRES_PARENT,
+    teacher: env.JWT_EXPIRES_TEACHER,
+    admin: env.JWT_EXPIRES_ADMIN,
+  })[role] ?? env.JWT_EXPIRES_IN;
 export const signAccessToken = (user) =>
   jwt.sign(
     { sub: user.id, email: user.email, role: user.role },

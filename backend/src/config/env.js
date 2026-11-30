@@ -32,7 +32,12 @@ export const env = {
   NEO4J_PASSWORD: process.env.NEO4J_PASSWORD ?? '',
 
   JWT_SECRET: jwtSecret ?? 'test-only-secret',
+    // Hạn token theo vai trò. JWT_EXPIRES_IN chỉ là giá trị dự phòng cho vai trò lạ
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN ?? '1h',
+  JWT_EXPIRES_STUDENT: process.env.JWT_EXPIRES_STUDENT ?? '30d',
+  JWT_EXPIRES_PARENT: process.env.JWT_EXPIRES_PARENT ?? '30d',
+  JWT_EXPIRES_TEACHER: process.env.JWT_EXPIRES_TEACHER ?? '7d',
+  JWT_EXPIRES_ADMIN: process.env.JWT_EXPIRES_ADMIN ?? '8h',
   MFA_ENCRYPTION_KEY: process.env.MFA_ENCRYPTION_KEY ?? jwtSecret ?? 'test-only-mfa-key',
   EMAIL_MODE: process.env.EMAIL_MODE ?? 'console',
   SMTP_HOST: process.env.SMTP_HOST ?? '',
