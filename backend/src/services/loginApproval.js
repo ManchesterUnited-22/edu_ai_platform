@@ -3,6 +3,7 @@ import prisma from '../config/db.js';
 import { AppError } from '../utils/AppError.js';
 import { hashPassword, verifyPassword } from '../utils/hash.js';
 import { sendLoginApprovalEmail } from './email.js';
+import logger from '../utils/logger.js';
 
 export const MAX_OTP_ATTEMPTS = 5;
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -51,7 +52,7 @@ export async function createLoginChallenge({ user, ipAddress, userAgent }) {
       userAgent,
     });
   } catch (error) {
-    console.error('Không gửi được email OTP đăng nhập:', error);
+    logger.error({ err: error }, 'Không gửi được email OTP đăng nhập');
     await prisma.loginChallenge.delete({ where: { id: challenge.id } }).catch(() => {});
     throw new AppError(
       'Không gửi được email mã OTP. Vui lòng thử lại sau hoặc liên hệ quản trị viên.',

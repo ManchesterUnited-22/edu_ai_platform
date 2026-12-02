@@ -1,6 +1,5 @@
 // Xử lý tiến độ học tập
 import prisma from '../config/db.js';
-import { getStudentProgress } from '../services/progress/progressService.js';
 import { AppError } from '../utils/AppError.js';
 import { getMyHistory, getStudentProgress } from '../services/progress/progressService.js';
 const handle = (fn) => async (req, res, next) => {

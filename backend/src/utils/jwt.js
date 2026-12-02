@@ -12,9 +12,10 @@ const expiresInFor = (role) =>
 
 export const signAccessToken = (user) =>
   jwt.sign(
-    { sub: user.id, email: user.email, role: user.role },
+    { sub: user.id, email: user.email, role: user.role, tv: user.tokenVersion ?? 0 },
     env.JWT_SECRET,
-    { expiresIn: expiresInFor(user.role) },
+    { expiresIn: expiresInFor(user.role), algorithm: 'HS256' },
   );
 
-export const verifyAccessToken = (token) => jwt.verify(token, env.JWT_SECRET);
+export const verifyAccessToken = (token) =>
+  jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });

@@ -12,6 +12,7 @@ export function normalizeText(input) {
   return input
     .normalize('NFC')
     .replace(/\r\n?/g, '\n')
+    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\uFEFF]/g, '')
     .replace(/\u00A0/g, ' ')
     .replace(/-\n(?=\p{Ll})/gu, '') // từ bị gạch nối cuối dòng

@@ -2,13 +2,18 @@ import prisma from '../config/db.js';
 import { AppError } from '../utils/AppError.js';
 import { publicUser } from './auth.controller.js';
 import { sendTeacherReviewEmail } from '../services/email.js';
+import logger from '../utils/logger.js';
+import { parsePagination } from '../utils/pagination.js';
 
 export const listTeachers = async (req, res, next) => {
   try {
-    const users = await prisma.user.findMany({
-      where: { role: 'teacher' },
-      orderBy: { createdAt: 'desc' },
-    });
+    const { skip, take } = parsePagination(req.query, { defaultSize: 200, maxSize: 500 });
+    const where = { role: 'teacher' };
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take }),
+      prisma.user.count({ where }),
+    ]);
+    res.setHeader('X-Total-Count', String(total));
     return res.json({ teachers: users.map(publicUser) });
   } catch (error) {
     return next(error);
@@ -38,7 +43,7 @@ export const reviewTeacher = async (req, res, next) => {
       data: approved ? { verificationLevel: 'verified', status: 'active' } : { status: 'rejected' },
     });
     sendTeacherReviewEmail({ email: user.email, fullName: user.fullName, approved })
-      .catch((error) => console.error('Không gửi được email kết quả duyệt:', error));
+      .catch((error) => logger.error({ err: error }, 'Không gửi được email kết quả duyệt'));
 
     return res.json({
       user: publicUser(updated),

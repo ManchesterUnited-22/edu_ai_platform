@@ -45,6 +45,7 @@ services:
       UPLOAD_DIR: /app/data/uploads
     init: true
     restart: unless-stopped
+    stop_grace_period: 30s
 
   frontend:
     build: ./frontend

@@ -5,6 +5,7 @@ import { authenticate } from '../middlewares/auth.js';
 import { chatLock } from '../middlewares/chatLock.js';
 import { requireClassMember } from '../middlewares/classAccess.js';
 import { qaRateLimiter } from '../middlewares/rateLimit.js';
+import { socraticDailyQuota } from '../middlewares/usageQuota.js';
 import { requireRole } from '../middlewares/rbac.js';
 import { validate } from '../middlewares/validate.js';
 import { socraticSchema } from '../validators/qa.validator.js';
@@ -19,6 +20,7 @@ router.post(
   requireClassMember,
   chatLock,
   qaRateLimiter,
+  socraticDailyQuota,
   validate(socraticSchema),
   solveStep,
 );

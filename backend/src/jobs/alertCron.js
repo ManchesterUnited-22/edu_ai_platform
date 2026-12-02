@@ -2,6 +2,7 @@
 import cron from 'node-cron';
 import { env } from '../config/env.js';
 import { runAlertScan } from '../services/parent/alertService.js';
+import logger from '../utils/logger.js';
 
 let running = false;
 
@@ -11,12 +12,10 @@ export async function runAlertJob() {
   running = true;
   try {
     const result = await runAlertScan();
-    console.log(
-      `Quét cảnh báo: ${result.links} liên kết, tạo ${result.created} thông báo, lỗi ${result.failed}`,
-    );
+    logger.info(result, 'Quét cảnh báo');
     return result;
   } catch (error) {
-    console.error('Job cảnh báo lỗi:', error.message);
+    logger.error({ err: error }, 'Job cảnh báo lỗi');
     return null;
   } finally {
     running = false;
@@ -26,7 +25,7 @@ export async function runAlertJob() {
 export function startAlertCron() {
   if (!env.ALERT_ENABLED) return null;
   if (!cron.validate(env.ALERT_CRON)) {
-    console.error(`ALERT_CRON không hợp lệ: "${env.ALERT_CRON}", job cảnh báo không chạy`);
+    logger.error({ schedule: env.ALERT_CRON }, 'ALERT_CRON không hợp lệ, job cảnh báo không chạy');
     return null;
   }
   return cron.schedule(env.ALERT_CRON, runAlertJob, { timezone: 'Asia/Ho_Chi_Minh' });

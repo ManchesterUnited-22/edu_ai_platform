@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import path from 'node:path';
+import logger from '../utils/logger.js';
 // Bắt buộc có JWT_SECRET, trừ khi đang chạy test (Jest tự đặt NODE_ENV=test)
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret && process.env.NODE_ENV !== 'test') {
@@ -9,7 +10,19 @@ if (!jwtSecret && process.env.NODE_ENV !== 'test') {
 if (jwtSecret && (jwtSecret.length < 32 || jwtSecret === 'change_me')) {
   const message = 'JWT_SECRET quá yếu: cần ít nhất 32 ký tự và khác "change_me". Tạo bằng: node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'hex\'))"';
   if (process.env.NODE_ENV === 'production') throw new Error(message);
-  if (process.env.NODE_ENV !== 'test') console.warn(`[CẢNH BÁO] ${message}`);
+  if (process.env.NODE_ENV !== 'test') logger.warn({ secretLength: jwtSecret.length }, message);
+}
+// Production bắt buộc gửi OTP qua SMTP; chế độ console in nguyên mã OTP ra log của server.
+// Muốn chạy demo bằng Docker thì đặt ALLOW_CONSOLE_EMAIL=true (chấp nhận rủi ro).
+const emailMode = process.env.EMAIL_MODE ?? 'console';
+if (process.env.NODE_ENV === 'production' && emailMode !== 'smtp') {
+  if (process.env.ALLOW_CONSOLE_EMAIL !== 'true') {
+    throw new Error(
+      'Production cần EMAIL_MODE=smtp (kèm SMTP_HOST, SMTP_USER, SMTP_PASSWORD). ' +
+      'Chế độ console in mã OTP ra log. Chỉ khi demo mới đặt ALLOW_CONSOLE_EMAIL=true.',
+    );
+  }
+  logger.warn('EMAIL_MODE=console trên production: mã OTP sẽ xuất hiện trong log.');
 }
 export const env = {
   PORT: Number(process.env.PORT ?? 8000),
@@ -34,7 +47,7 @@ export const env = {
   JWT_EXPIRES_PARENT: process.env.JWT_EXPIRES_PARENT ?? '30d',
   JWT_EXPIRES_TEACHER: process.env.JWT_EXPIRES_TEACHER ?? '7d',
   JWT_EXPIRES_ADMIN: process.env.JWT_EXPIRES_ADMIN ?? '8h',
-  EMAIL_MODE: process.env.EMAIL_MODE ?? 'console',
+  EMAIL_MODE: emailMode,
   SMTP_HOST: process.env.SMTP_HOST ?? '',
   SMTP_PORT: Number(process.env.SMTP_PORT ?? 587),
   SMTP_USER: process.env.SMTP_USER ?? '',
@@ -45,6 +58,8 @@ export const env = {
 
   PRACTICE_QUIZ_PER_DAY: Number(process.env.PRACTICE_QUIZ_PER_DAY ?? 5),
   QA_PER_MINUTE: Number(process.env.QA_PER_MINUTE ?? 10),
+  QA_PER_DAY: Number(process.env.QA_PER_DAY ?? 100),
+  SOCRATIC_PER_DAY: Number(process.env.SOCRATIC_PER_DAY ?? 30),
   OFFICIAL_QUIZ_MAX_ATTEMPTS: Number(process.env.OFFICIAL_QUIZ_MAX_ATTEMPTS ?? 2),
   LINK_CODE_TTL_MINUTES: Number(process.env.LINK_CODE_TTL_MINUTES ?? 30),
     // Cảnh báo phụ huynh (thang điểm 10)

@@ -1,6 +1,8 @@
 import prisma from '../config/db.js';
 import { AppError } from '../utils/AppError.js';
 import { verifyAccessToken } from '../utils/jwt.js';
+import { shouldRecord } from '../utils/securityThrottle.js';
+import logger from '../utils/logger.js';
 
 export const authenticate = async (req, res, next) => {
   try {
@@ -34,6 +36,7 @@ export const authenticate = async (req, res, next) => {
         fullName: true,
         role: true,
         status: true,
+        tokenVersion: true,
         mfaEnabled: true,
         verificationLevel: true,
                 teacherType: true,
@@ -49,8 +52,17 @@ export const authenticate = async (req, res, next) => {
       throw new AppError('Tài khoản không tồn tại', 401, 'USER_NOT_FOUND');
     }
 
+    // Token cấp trước khi đổi mật khẩu / đăng xuất mọi thiết bị thì không còn hiệu lực
+    if ((payload.tv ?? 0) !== user.tokenVersion) {
+      throw new AppError('Phiên đăng nhập đã hết hiệu lực, hãy đăng nhập lại', 401, 'INVALID_TOKEN');
+    }
+
     if (user.status !== 'active') {
-      if (user.role === 'teacher' && user.status === 'pending') {
+      if (
+        user.role === 'teacher' &&
+        user.status === 'pending' &&
+        shouldRecord(`pending_teacher_access:${user.id}`)
+      ) {
         await prisma.securityEvent.create({
           data: {
             type: 'pending_teacher_access',
@@ -60,7 +72,8 @@ export const authenticate = async (req, res, next) => {
             riskScore: 45,
             riskReasons: ['Tài khoản giáo viên chưa được admin duyệt nhưng vẫn gửi yêu cầu'],
           },
-        }).catch((error) => console.error('Không thể ghi nhận truy cập giáo viên chờ duyệt', error));
+        }).catch((error) =>
+          logger.error({ err: error }, 'Không thể ghi nhận truy cập giáo viên chờ duyệt'));
       }
       const code = user.role === 'teacher' && user.status === 'pending'
         ? 'TEACHER_PENDING_APPROVAL'

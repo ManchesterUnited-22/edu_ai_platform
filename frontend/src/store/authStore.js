@@ -37,6 +37,10 @@ export const useAuthStore = create((set, get) => ({
     localStorage.setItem('user', JSON.stringify(user));
     set({ user, token: accessToken, sessionExpired: false });
   },
+  setAccessToken: (accessToken) => {
+    localStorage.setItem('accessToken', accessToken);
+    set({ token: accessToken, sessionExpired: false });
+  },
   logout: () => {
     clearStorage();
     set({ user: null, token: null, sessionExpired: false });

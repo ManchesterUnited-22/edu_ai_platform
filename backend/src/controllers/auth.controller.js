@@ -3,6 +3,7 @@ import { AppError } from '../utils/AppError.js';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../utils/hash.js';
 import { signAccessToken } from '../utils/jwt.js';
 import { consumeChallenge, createLoginChallenge, isTrustedDevice } from '../services/loginApproval.js';
+import logger from '../utils/logger.js';
 
 // Vai trò phải nhập OTP email khi đăng nhập trên thiết bị chưa tin cậy
 const OTP_ROLES = ['teacher', 'admin'];
@@ -35,7 +36,7 @@ const recordSecurityEvent = async (data) => {
   try {
     await prisma.securityEvent.create({ data });
   } catch (error) {
-    console.error('Không thể ghi nhận sự kiện bảo mật', error);
+    logger.error({ err: error }, 'Không thể ghi nhận sự kiện bảo mật');
   }
 };
 
@@ -168,6 +169,54 @@ export const verifyEmailLogin = async (req, res, next) => {
       accessToken: signAccessToken(result.user),
       trustedDeviceToken: result.trustedDeviceToken,
     });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+    if (!user) {
+      throw new AppError('Tài khoản không tồn tại', 401, 'USER_NOT_FOUND');
+    }
+
+    if (!(await verifyPassword(currentPassword, user.passwordHash))) {
+      throw new AppError('Mật khẩu hiện tại không đúng', 400, 'WRONG_CURRENT_PASSWORD');
+    }
+    if (currentPassword === newPassword) {
+      throw new AppError('Mật khẩu mới phải khác mật khẩu hiện tại', 400, 'VALIDATION_ERROR');
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    const updated = await prisma.$transaction(async (tx) => {
+      const changed = await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash, tokenVersion: { increment: 1 } },
+      });
+      // Thu hồi cả thiết bị tin cậy để giáo viên/admin phải nhập lại OTP
+      await tx.trustedDevice.deleteMany({ where: { userId: user.id } });
+      return changed;
+    });
+
+    // Phiên hiện tại nhận token mới, mọi phiên khác bị vô hiệu
+    return res.json({ accessToken: signAccessToken(updated) });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const logoutAll = async (req, res, next) => {
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: req.user.id },
+        data: { tokenVersion: { increment: 1 } },
+      });
+      await tx.trustedDevice.deleteMany({ where: { userId: req.user.id } });
+    });
+    return res.status(204).send();
   } catch (error) {
     return next(error);
   }

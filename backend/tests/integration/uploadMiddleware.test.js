@@ -32,6 +32,20 @@ describe('uploadSingleFile', () => {
     expect(fs.existsSync(path.join(process.env.UPLOAD_DIR, res.body.stored))).toBe(true);
   });
 
+  test('từ chối và xóa file có nội dung không khớp MIME đã khai báo', async () => {
+    const filesBefore = fs.readdirSync(process.env.UPLOAD_DIR).sort();
+    const res = await request(app)
+      .post('/upload')
+      .attach('file', Buffer.from('not a PDF'), {
+        filename: 'document.pdf',
+        contentType: 'application/pdf',
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_FILE_CONTENT');
+    expect(fs.readdirSync(process.env.UPLOAD_DIR).sort()).toEqual(filesBefore);
+  });
+
   test('từ chối loại file không hỗ trợ', async () => {
     const res = await request(app)
       .post('/upload')

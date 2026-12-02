@@ -119,6 +119,7 @@ model User {
   mfaPendingSecret       String?
   mfaRecoveryCodes       Json?
   mfaEnrolledAt          DateTime?
+  tokenVersion           Int               @default(0)
   createdAt              DateTime          @default(now())
 
   classesTaught        Class[]               @relation("TeacherClasses")
@@ -140,6 +141,7 @@ model User {
   verificationReviews  TeacherVerification[] @relation("VerificationReviewer")
   loginChallenges      LoginChallenge[]
   trustedDevices       TrustedDevice[]
+  aiUsages             AiUsage[]
 }
 
 model LoginChallenge {
@@ -276,6 +278,7 @@ model Enrollment {
   student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([classId, studentId])
+  @@index([studentId])
 }
 
 // ───────── Tài liệu & chunk (nguồn cho RAG) ─────────
@@ -464,6 +467,18 @@ model QaLog {
   reports AnswerReport[]
 
   @@index([classId, createdAt])
+  @@index([studentId, createdAt])
+}
+
+model AiUsage {
+  id        String   @id @default(uuid())
+  userId    String
+  kind      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind, createdAt])
 }
 
 model AnswerReport {

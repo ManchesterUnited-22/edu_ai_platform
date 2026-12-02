@@ -49,6 +49,7 @@ router.delete('/documents/:documentId', ...teacherOnly, deleteDocument);
 router.post('/documents/:documentId/review', ...teacherOnly, review);
 router.post('/documents/:documentId/publish', ...teacherOnly, requireVerifiedTeacher, publish);
 router.post('/documents/:documentId/unpublish', ...teacherOnly, requireVerifiedTeacher, unpublish);
+router.post('/documents/:documentId/reprocess', ...teacherOnly, reprocessDocument);
 router.patch(
   '/documents/:documentId/chunks/:chunkId',
   ...teacherOnly,

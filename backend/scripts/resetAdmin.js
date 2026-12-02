@@ -13,7 +13,7 @@ try {
       const passwordHash = await bcrypt.hash(password, 10);
       await prisma.user.upsert({
         where: { email },
-        update: { passwordHash, status: 'active' },
+        update: { passwordHash, status: 'active', tokenVersion: { increment: 1 } },
         create: { email, passwordHash, fullName: 'Quản trị viên', role: 'admin', status: 'active' },
       });
       console.log(`Đã đặt mật khẩu cho admin: ${email}`);

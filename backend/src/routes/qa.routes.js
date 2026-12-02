@@ -4,6 +4,7 @@ import { ask, history } from '../controllers/qa.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 import { chatLock } from '../middlewares/chatLock.js';
 import { requireClassMember } from '../middlewares/classAccess.js';
+import { qaDailyQuota } from '../middlewares/qaDailyQuota.js';
 import { qaRateLimiter } from '../middlewares/rateLimit.js';
 import { requireRole } from '../middlewares/rbac.js';
 import { validate } from '../middlewares/validate.js';
@@ -19,6 +20,7 @@ router.post(
   requireClassMember,
   chatLock,
   qaRateLimiter,
+  qaDailyQuota,
   validate(askQuestionSchema),
   ask,
 );

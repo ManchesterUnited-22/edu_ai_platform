@@ -2,6 +2,7 @@ import prisma from '../config/db.js';
 import { enqueueDocument } from '../jobs/documentQueue.js';
 import { deleteByDocument } from '../services/rag/vectorStore.js';
 import { AppError } from '../utils/AppError.js';
+import { parsePagination } from '../utils/pagination.js';
 import path from 'node:path';
 import mammoth from 'mammoth';
 import { removeUploadedFile, resolveUploadPath } from '../utils/files.js';
@@ -73,6 +74,7 @@ export const uploadDocument = async (req, res, next) => {
 
 export const listDocuments = async (req, res, next) => {
   try {
+    const { skip, take } = parsePagination(req.query);
     const where = { classId: req.classRecord.id };
     if (req.user.role === 'student') where.publishStatus = 'published';
 
@@ -80,6 +82,8 @@ export const listDocuments = async (req, res, next) => {
       where,
       select: documentSelect,
       orderBy: { createdAt: 'desc' },
+      skip,
+      take,
     });
     return res.json({ documents });
   } catch (error) {
@@ -161,6 +165,12 @@ export const viewDocumentFile = async (req, res, next) => {
 
     if (doc.mimeType === DOCX_MIME) {
       const { value } = await mammoth.convertToHtml({ path: filePath });
+      // Script và link javascript: trong nội dung DOCX không chạy được
+      res.setHeader(
+        'Content-Security-Policy',
+        "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       return res.type('html').send(pageHtml(value));
     }
 

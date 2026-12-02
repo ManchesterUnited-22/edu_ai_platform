@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
+import logger from '../utils/logger.js';
 
 let transporter;
 if (env.EMAIL_MODE === 'smtp') {
@@ -20,7 +21,7 @@ if (env.EMAIL_MODE === 'smtp') {
 
 async function deliver({ to, subject, text, label }) {
   if (env.EMAIL_MODE === 'console') {
-    console.info(`[EMAIL ${label}] gửi tới ${to}\n${text}`);
+    logger.info({ label, to, text }, 'Email được ghi ra log');
     return;
   }
   await transporter.sendMail({ from: env.EMAIL_FROM, to, subject, text });

@@ -1,5 +1,7 @@
 import { AppError } from '../utils/AppError.js';
 import prisma from '../config/db.js';
+import { shouldRecord } from '../utils/securityThrottle.js';
+import logger from '../utils/logger.js';
 
 export const requireRole = (...allowedRoles) => async (req, res, next) => {
   if (!req.user) {
@@ -9,7 +11,11 @@ export const requireRole = (...allowedRoles) => async (req, res, next) => {
   }
 
   if (!allowedRoles.includes(req.user.role)) {
-    if (allowedRoles.includes('teacher') && ['student', 'parent'].includes(req.user.role)) {
+    if (
+      allowedRoles.includes('teacher') &&
+      ['student', 'parent'].includes(req.user.role) &&
+      shouldRecord(`teacher_role_misuse:${req.user.id}`)
+    ) {
       await prisma.securityEvent.create({
         data: {
           type: 'teacher_role_misuse',
@@ -20,7 +26,8 @@ export const requireRole = (...allowedRoles) => async (req, res, next) => {
           riskReasons: ['Tài khoản đã xác định cố truy cập chức năng giáo viên'],
           metadata: { requestedRoles: allowedRoles },
         },
-      }).catch((error) => console.error('Không thể ghi nhận sự kiện lạm dụng quyền', error));
+      }).catch((error) =>
+        logger.error({ err: error }, 'Không thể ghi nhận sự kiện lạm dụng quyền'));
     }
     return next(new AppError('Bạn không có quyền thực hiện thao tác này', 403, 'FORBIDDEN'));
   }

@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { AppError } from '../utils/AppError.js';
+import { parsePagination } from '../utils/pagination.js';
 
 const classSelect = {
   id: true,
@@ -54,6 +55,7 @@ export const createClass = async (req, res, next) => {
 
 export const listClasses = async (req, res, next) => {
   try {
+    const { skip, take } = parsePagination(req.query);
     const where =
       req.user.role === 'teacher'
         ? { teacherId: req.user.id }
@@ -63,6 +65,8 @@ export const listClasses = async (req, res, next) => {
       where,
       select: classSelect,
       orderBy: { createdAt: 'desc' },
+      skip,
+      take,
     });
 
     return res.json({ classes });

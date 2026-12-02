@@ -1,5 +1,6 @@
 // Cảnh báo phụ huynh: lâu không học, điểm giảm sút, quiz điểm thấp
 import defaultPrisma from '../../config/db.js';
+import logger from '../../utils/logger.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { mean } from '../progress/progressService.js';
@@ -132,7 +133,7 @@ export async function runAlertScan({ now = new Date() } = {}, deps = {}) {
       created += await scanLink(prisma, link, now, config);
     } catch (error) {
       failed += 1;
-      console.error(`Quét cảnh báo lỗi (học sinh ${link.student.id}):`, error.message);
+      logger.error({ err: error, studentId: link.student.id }, 'Quét cảnh báo lỗi');
     }
   }
   return { links: links.length, created, failed };

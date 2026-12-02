@@ -1,27 +1,51 @@
 // Hàng đợi xử lý tài liệu nền: chạy tuần tự từng tài liệu trong cùng tiến trình
 import prisma from '../config/db.js';
 import { processDocument } from '../services/ingestion/pipeline.js';
+import logger from '../utils/logger.js';
 
 const queue = [];
 let running = false;
+let stopping = false;
+let current = null;
 
 async function drain() {
   if (running) return;
   running = true;
-  while (queue.length > 0) {
+  while (queue.length > 0 && !stopping) {
     const documentId = queue.shift();
     try {
-      await processDocument(documentId);
+      current = processDocument(documentId);
+      await current;
     } catch (error) {
-      console.error(`Xử lý tài liệu ${documentId} lỗi:`, error);
+      logger.error({ err: error, documentId }, 'Xử lý tài liệu lỗi');
     }
   }
+  current = null;
   running = false;
 }
 
 export function enqueueDocument(documentId) {
+  if (stopping) return;
   if (!queue.includes(documentId)) queue.push(documentId);
   setImmediate(drain);
+}
+
+/** Khi tắt máy chủ: ngừng nhận việc mới, chờ tài liệu đang xử lý (tối đa timeoutMs). */
+export async function stopQueue(timeoutMs = 20_000) {
+  stopping = true;
+  if (!current) return;
+
+  let timeout;
+  try {
+    await Promise.race([
+      current.catch(() => {}),
+      new Promise((resolve) => {
+        timeout = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 /** Gọi khi khởi động server: xử lý lại các tài liệu bị dở dang do server tắt giữa chừng. */
