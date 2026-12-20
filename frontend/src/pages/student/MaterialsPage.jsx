@@ -1,130 +1,268 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { getDocument, listDocuments } from '../../api/documents.js';
+
+import {
+  deleteDocument,
+  getDocument,
+  listDocuments,
+  uploadDocument,
+} from '../../api/documents.js';
+
 import { errorMessage } from '../../api/client.js';
 import ClassPicker from '../../components/common/ClassPicker.jsx';
 import DocumentViewer from '../../components/documents/DocumentViewer.jsx';
 import formatMath from '../../utils/formatMath.js';
 
-const TYPE_LABEL = (mime) =>
-  mime === 'application/pdf' ? 'PDF' : mime?.startsWith('image/') ? 'Ảnh' : 'Word';
-
 export default function MaterialsPage() {
-  const [classId, setClassId] = useState(null);
-  const [docs, setDocs] = useState(null);
-  const [open, setOpen] = useState(null); // { document meta }
-  const [chunks, setChunks] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [classId, setClassId] = useState('');
+  const [docs, setDocs] = useState([]);
+  const [open, setOpen] = useState(null);
+  const [chunks, setChunks] = useState([]);
   const [highlightChunkId, setHighlightChunkId] = useState(null);
   const [error, setError] = useState('');
-  const [searchParams, setSearchParams] = useSearchParams();
-  const query = searchParams.get('q')?.trim().toLocaleLowerCase('vi-VN') ?? '';
+  const [uploading, setUploading] = useState(false);
+
+  const query = searchParams.get('q') || '';
   const deepDocId = searchParams.get('doc');
   const deepChunkId = searchParams.get('chunk');
 
+  const reload = () =>
+    listDocuments(classId)
+      .then(setDocs)
+      .catch((err) => setError(errorMessage(err)));
+
+  // Tải danh sách tài liệu khi thay đổi môn học.
   useEffect(() => {
-    if (!classId) return;
-    setDocs(null);
+    if (!classId) {
+      setDocs([]);
+      return;
+    }
+
     setError('');
-    listDocuments(classId).then(setDocs).catch((err) => setError(errorMessage(err)));
+
+    listDocuments(classId)
+      .then(setDocs)
+      .catch((err) => setError(errorMessage(err)));
   }, [classId]);
 
-  // Deep-link từ citation: ?doc=...&chunk=...
+  // Mở tài liệu từ đường dẫn chia sẻ hoặc kết quả tìm kiếm.
   useEffect(() => {
     if (!deepDocId) return;
-    setError('');
+
+    let cancelled = false;
+
     getDocument(deepDocId)
-      .then(({ document, chunks: c }) => {
-        setOpen(document);
-        setChunks(c);
-        setHighlightChunkId(deepChunkId);
+      .then((result) => {
+        if (cancelled) return;
+
+        setOpen(result);
+        setChunks(result.chunks || []);
+        setHighlightChunkId(deepChunkId || null);
       })
-      .catch((err) => setError(errorMessage(err)));
+      .catch((err) => {
+        if (!cancelled) {
+          setError(errorMessage(err));
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [deepDocId, deepChunkId]);
 
-  const openDoc = async (d) => {
+  // Tải tài liệu lên.
+  const onUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+
+    if (!file || !classId) return;
+
+    setUploading(true);
     setError('');
-    setHighlightChunkId(null);
+
     try {
-      const { document, chunks: c } = await getDocument(d.id);
-      setOpen(document);
-      setChunks(c);
-      setSearchParams({}); // xóa deep-link cũ
+      await uploadDocument(classId, file);
+      await reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // Xóa tài liệu cá nhân.
+  const onDelete = async (d) => {
+    if (!window.confirm(`Xóa "${d.fileName}"?`)) return;
+
+    try {
+      await deleteDocument(d.id);
+      setDocs((list) => list.filter((x) => x.id !== d.id));
     } catch (err) {
       setError(errorMessage(err));
     }
   };
 
+  // Tự động cập nhật khi tài liệu đang tải lên hoặc xử lý.
+  useEffect(() => {
+    if (!docs?.some((d) => ['uploaded', 'processing'].includes(d.processStatus))) {
+      return undefined;
+    }
+
+    const t = setInterval(reload, 3000);
+
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docs]);
+
+  // Lọc tài liệu theo từ khóa tìm kiếm.
+  const visibleDocs = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+
+    if (!keyword) return docs;
+
+    return docs.filter((d) =>
+      (d.fileName || '').toLowerCase().includes(keyword)
+    );
+  }, [docs, query]);
+
+  // Mở tài liệu.
+  const openDoc = async (d) => {
+    try {
+      setError('');
+
+      const result = await getDocument(d.id);
+
+      setOpen(result);
+      setChunks(result.chunks || []);
+      setHighlightChunkId(null);
+
+      setSearchParams({});
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  // Đóng tài liệu đang xem.
   const closeDoc = () => {
     setOpen(null);
-    setChunks(null);
+    setChunks([]);
     setHighlightChunkId(null);
     setSearchParams({});
   };
 
-  const visibleDocs = useMemo(() => {
-    if (!query) return docs ?? [];
-    return (docs ?? []).filter((doc) =>
-      doc.fileName.toLocaleLowerCase('vi-VN').includes(query),
-    );
-  }, [docs, query]);
-
-  const highlightChunk = chunks?.find((c) => c.id === highlightChunkId);
-
   return (
-    <>
-      {open ? (
-        <button className="btn btn-light" onClick={closeDoc}>← Danh sách tài liệu</button>
-      ) : (
-        <Link to="/student">← Quay lại</Link>
-      )}
-      <h2>{open ? open.fileName : 'Tài liệu học tập'}</h2>
-
+    <div className="page materials-page">
       <div hidden={!!open}>
-        <ClassPicker value={classId} onChange={setClassId} />
+        <div className="page-header">
+          <div>
+            <h1>Tài liệu học tập</h1>
+            <p>Quản lý và xem tài liệu học tập của em.</p>
+          </div>
+        </div>
+
+        {error && (
+          <div className="alert alert-error">
+            {error}
+          </div>
+        )}
+
+        <div className="row" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <ClassPicker
+            value={classId}
+            onChange={setClassId}
+          />
+
+          <label
+            className="btn btn-light"
+            style={{ display: 'inline-block', marginLeft: 12 }}
+          >
+            {uploading ? 'Đang tải lên...' : '+ Tải tài liệu của em'}
+            <input
+              type="file"
+              hidden
+              accept=".pdf,.docx,.png,.jpg,.jpeg"
+              onChange={onUpload}
+              disabled={uploading || !classId}
+            />
+          </label>
+        </div>
+
+        {!classId ? (
+          <div className="empty-state">
+            <p>Vui lòng chọn môn học để xem tài liệu.</p>
+          </div>
+        ) : visibleDocs.length === 0 ? (
+          <div className="empty-state">
+            <p>
+              {query
+                ? 'Không tìm thấy tài liệu phù hợp.'
+                : 'Chưa có tài liệu nào trong môn học này.'}
+            </p>
+          </div>
+        ) : (
+          <div className="document-list">
+            {visibleDocs.map((d) => (
+              <div className="document-card" key={d.id}>
+                <div className="document-info">
+                  <h3>{d.fileName}</h3>
+
+                  <div className="document-meta">
+                    {d.scope === 'personal'
+                      ? 'Tài liệu cá nhân'
+                      : 'Tài liệu môn học'}
+                  </div>
+                </div>
+
+                {d.scope === 'personal' && d.processStatus !== 'ready' && (
+                  <span className="tag">
+                    {d.processStatus === 'failed'
+                      ? 'Lỗi xử lý'
+                      : 'Đang xử lý...'}
+                  </span>
+                )}
+
+                <span className="row" style={{ gap: 8 }}>
+                  <button
+                    className="btn"
+                    onClick={() => openDoc(d)}
+                    disabled={d.processStatus !== 'ready'}
+                  >
+                    Mở tài liệu
+                  </button>
+
+                  {d.scope === 'personal' && (
+                    <button
+                      className="btn btn-light"
+                      onClick={() => onDelete(d)}
+                    >
+                      Xóa
+                    </button>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      {error && <p className="error">{error}</p>}
-
       {open && (
-        <>
-          {highlightChunk && (
-            <div className="card" style={{ borderLeft: '4px solid #5046e5', marginBottom: 12 }}>
-              <small>
-                Đoạn trích dẫn
-                {highlightChunk.pageNumber != null ? ` · trang ${highlightChunk.pageNumber}` : ''}
-              </small>
-              <p>{formatMath(highlightChunk.text)}</p>
-            </div>
-          )}
-          <DocumentViewer doc={open} />
-        </>
-      )}
-
-      {!open && docs?.length === 0 && <p>Chưa có tài liệu nào trong môn này.</p>}
-      {!open && docs?.length > 0 && visibleDocs.length === 0 && (
-        <p>Không tìm thấy tài liệu phù hợp.</p>
-      )}
-      {!open &&
-        visibleDocs.map((d) => (
-          <div className="card" key={d.id}>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span>
-                <strong>{d.fileName}</strong>{' '}
-                <span className="tag">{TYPE_LABEL(d.mimeType)}</span>
-                {d.scope === 'personal' && <span className="tag">Cá nhân</span>}
-                <br />
-                <small>
-                  {d.publishedAt
-                    ? `Đăng ${new Date(d.publishedAt).toLocaleDateString('vi-VN')}`
-                    : d.scope === 'personal'
-                      ? 'Tài liệu của em'
-                      : '—'}
-                </small>
-              </span>
-              <button className="btn" onClick={() => openDoc(d)}>Mở tài liệu</button>
-            </div>
+        <div className="document-view">
+          <div className="row" style={{ marginBottom: 16 }}>
+            <button className="btn btn-light" onClick={closeDoc}>
+              ← Quay lại
+            </button>
           </div>
-        ))}
-    </>
+
+          <DocumentViewer
+            document={open}
+            chunks={chunks}
+            highlightChunkId={highlightChunkId}
+            formatMath={formatMath}
+          />
+        </div>
+      )}
+    </div>
   );
 }

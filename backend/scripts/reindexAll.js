@@ -5,7 +5,12 @@ import { computeSyncDrift, indexDocument } from '../src/services/publishing/vect
 
 try {
   const published = await prisma.document.findMany({
-    where: { publishStatus: 'published' },
+     where: {
+    OR: [
+      { scope: 'standard', publishStatus: 'published' },
+      { scope: 'personal', processStatus: 'ready' },
+    ],
+  },
     select: { id: true, fileName: true },
     orderBy: { createdAt: 'asc' },
   });

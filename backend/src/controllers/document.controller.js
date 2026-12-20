@@ -4,7 +4,10 @@ import prisma from '../config/db.js';
 import { AppError } from '../utils/AppError.js';
 import { resolveUploadPath } from '../utils/files.js';
 import { parsePagination } from '../utils/pagination.js';
-
+import fs from 'node:fs/promises';
+import { enqueueDocument } from '../jobs/documentQueue.js';
+import { SUPPORTED_MIME_TYPES } from '../services/ingestion/pipeline.js';
+import { removeDocumentVectors } from '../services/publishing/vectorSync.js';
 // Không trả filePath ra ngoài (đường dẫn nội bộ của server)
 export const documentSelect = {
   id: true,
@@ -105,6 +108,45 @@ export const viewDocumentFile = async (req, res, next) => {
       `inline; filename*=UTF-8''${encodeURIComponent(doc.fileName)}`,
     );
     return res.type(doc.mimeType).sendFile(filePath);
+  } catch (error) {
+    return next(error);
+  }
+};
+export const uploadPersonalDocument = async (req, res, next) => {
+  try {
+    const { file } = req;
+    if (!SUPPORTED_MIME_TYPES[file.mimetype]) {
+      await fs.unlink(file.path).catch(() => {});
+      throw new AppError('Chỉ hỗ trợ PDF, DOCX, PNG, JPG', 400, 'UNSUPPORTED_FILE_TYPE');
+    }
+    const document = await prisma.document.create({
+      data: {
+        classId: req.classRecord.id,
+        scope: 'personal',
+        uploaderId: req.user.id,
+        fileName: file.originalname,
+        filePath: file.filename,
+        mimeType: file.mimetype,
+      },
+      select: documentSelect,
+    });
+    enqueueDocument(document.id);
+    return res.status(202).json({ document });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const removeDocument = async (req, res, next) => {
+  try {
+    const doc = await prisma.document.findFirst({
+      where: { id: req.params.documentId, scope: 'personal', uploaderId: req.user.id },
+    });
+    if (!doc) throw new AppError('Không tìm thấy tài liệu', 404, 'DOCUMENT_NOT_FOUND');
+    await removeDocumentVectors(doc.id);
+    await prisma.document.delete({ where: { id: doc.id } });
+    await fs.unlink(resolveUploadPath(doc.filePath)).catch(() => {});
+    return res.status(204).send();
   } catch (error) {
     return next(error);
   }

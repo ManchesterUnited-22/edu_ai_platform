@@ -3,8 +3,8 @@ import prisma from '../src/config/db.js';
 import { computeSyncDrift } from '../src/services/publishing/vectorSync.js';
 
 try {
-  const { publishedCount, problems } = await computeSyncDrift();
-  console.log(`Tài liệu đã xuất bản: ${publishedCount}`);
+  const { indexedCount, problems } = await computeSyncDrift();
+  console.log(`Tài liệu đã xuất bản: ${indexedCount}`);
   if (problems.length === 0) {
     console.log('Đồng bộ: OK, Postgres và ChromaDB khớp nhau.');
   } else {

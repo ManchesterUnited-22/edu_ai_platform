@@ -38,3 +38,8 @@ export const socraticDailyQuota = createUsageQuota({
   limit: env.SOCRATIC_PER_DAY,
   label: 'gia sư Socratic',
 });
+export const uploadDailyQuota = createUsageQuota({
+  kind: 'upload',
+  limit: env.UPLOADS_PER_DAY,
+  label: 'tải tài liệu lên',
+});

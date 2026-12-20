@@ -24,7 +24,6 @@ export const publicUser = ({ id, email, fullName, createdAt }) => ({
   id,
   email,
   fullName,
-  role: 'student',
   createdAt,
 });
 

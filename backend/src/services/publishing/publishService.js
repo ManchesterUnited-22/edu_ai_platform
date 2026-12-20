@@ -117,25 +117,4 @@ export async function unpublishDocument(documentId, deps = {}) {
   });
 }
 
-/** Giáo viên sửa nội dung một chunk khi xem lại. Chỉ cho sửa khi tài liệu KHÔNG đang xuất bản. */
-export async function updateChunkText(documentId, chunkId, text, deps = {}) {
-  const prisma = deps.prisma ?? defaultPrisma;
 
-  if (isBusy(documentId)) {
-    throw new AppError('Tài liệu đang được xuất bản/thu hồi, vui lòng thử lại sau', 409, 'DOCUMENT_BUSY');
-  }
-  const doc = await loadState(prisma, documentId);
-  if (doc.publishStatus === 'published') {
-    throw new AppError('Hãy thu hồi tài liệu trước khi sửa nội dung', 409, 'DOCUMENT_PUBLISHED');
-  }
-
-  const chunk = await prisma.chunk.findFirst({ where: { id: chunkId, documentId } });
-  if (!chunk) throw new AppError('Không tìm thấy đoạn tài liệu', 404, 'CHUNK_NOT_FOUND');
-
-  await prisma.chunk.update({ where: { id: chunkId }, data: { text } });
-  // Đã duyệt mà bị sửa -> phải duyệt lại
-  await prisma.document.updateMany({
-    where: { id: documentId, publishStatus: 'reviewed' },
-    data: { publishStatus: 'draft' },
-  });
-}

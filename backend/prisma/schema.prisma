@@ -42,7 +42,7 @@ model User {
   tokenVersion Int      @default(0)
   createdAt    DateTime @default(now())
 
-  enrollments     Enrollment[]
+  
   documents       Document[]
   practiceQuizzes PracticeQuiz[]
   qaLogs          QaLog[]
@@ -60,25 +60,12 @@ model Class {
   createdAt  DateTime @default(now())
 
   topics          Topic[]
-  enrollments     Enrollment[]
+  
   documents       Document[]
   practiceQuizzes PracticeQuiz[]
   qaLogs          QaLog[]
 
   @@unique([gradeLevel, subject])
-}
-
-model Enrollment {
-  id        String   @id @default(uuid())
-  classId   String
-  studentId String
-  joinedAt  DateTime @default(now())
-
-  class   Class @relation(fields: [classId], references: [id], onDelete: Cascade)
-  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-
-  @@unique([classId, studentId])
-  @@index([studentId])
 }
 
 // ───────── Chương (parentId = null) và Bài (parentId = id chương) ─────────

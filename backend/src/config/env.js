@@ -26,7 +26,7 @@ export const env = {
   CHUNK_OVERLAP: Number(process.env.CHUNK_OVERLAP ?? 100),
   TOP_K: Number(process.env.TOP_K ?? 5),
   CONFIDENCE_THRESHOLD: Number(process.env.CONFIDENCE_THRESHOLD ?? 0.65),
-    SOCRATIC_THRESHOLD: Number(process.env.SOCRATIC_THRESHOLD ?? 0.5),
+  SOCRATIC_THRESHOLD: Number(process.env.SOCRATIC_THRESHOLD ?? 0.5),
   DATABASE_URL: process.env.DATABASE_URL ?? '',
   CHROMA_URL: process.env.CHROMA_URL ?? 'http://localhost:8001',
 
@@ -39,7 +39,7 @@ export const env = {
   QA_PER_MINUTE: Number(process.env.QA_PER_MINUTE ?? 10),
   QA_PER_DAY: Number(process.env.QA_PER_DAY ?? 100),
   SOCRATIC_PER_DAY: Number(process.env.SOCRATIC_PER_DAY ?? 30),
-
+  UPLOADS_PER_DAY: Number(process.env.UPLOADS_PER_DAY ?? 10),
   MAX_UPLOAD_MB: Number(process.env.MAX_UPLOAD_MB ?? 20),
   // Chạy local: <repo>/data/uploads (lệnh chạy ở backend/). Docker đặt UPLOAD_DIR=/app/data/uploads
   UPLOAD_DIR: process.env.UPLOAD_DIR ?? path.resolve(process.cwd(), '..', 'data', 'uploads'),

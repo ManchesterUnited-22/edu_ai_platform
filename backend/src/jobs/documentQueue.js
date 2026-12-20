@@ -2,7 +2,7 @@
 import prisma from '../config/db.js';
 import { processDocument } from '../services/ingestion/pipeline.js';
 import logger from '../utils/logger.js';
-
+import { indexDocument } from '../services/publishing/vectorSync.js';
 const queue = [];
 let running = false;
 let stopping = false;
@@ -13,12 +13,32 @@ async function drain() {
   running = true;
   while (queue.length > 0 && !stopping) {
     const documentId = queue.shift();
-    try {
-      current = processDocument(documentId);
-      await current;
-    } catch (error) {
-      logger.error({ err: error, documentId }, 'Xử lý tài liệu lỗi');
+    
+
+// TRONG vòng while, thay đoạn try:
+try {
+  current = processDocument(documentId);
+  const result = await current;
+  if (result?.ok) {
+    const doc = await prisma.document.findUnique({
+      where: { id: documentId },
+      select: { scope: true },
+    });
+    if (doc?.scope === 'personal') {
+      try {
+        await indexDocument(documentId);
+      } catch (err) {
+        await prisma.document.update({
+          where: { id: documentId },
+          data: { processStatus: 'failed', errorMessage: 'Không lập được chỉ mục' },
+        });
+        throw err;
+      }
     }
+  }
+} catch (error) {
+  logger.error({ err: error, documentId }, 'Xử lý tài liệu lỗi');
+}
   }
   current = null;
   running = false;
