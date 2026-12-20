@@ -9,6 +9,9 @@ const toCitation = (index, hit) => ({
   documentId: hit.documentId,
   fileName: hit.fileName,
   pageNumber: hit.pageNumber ?? null,
+  chunkIndex: hit.chunkIndex ?? null,
+  topicId: hit.topicId ?? null,
+  scope: hit.scope ?? 'standard',
   excerpt: hit.text.length > EXCERPT_LENGTH ? `${hit.text.slice(0, EXCERPT_LENGTH)}…` : hit.text,
   score: Math.round(hit.score * 1000) / 1000,
 });

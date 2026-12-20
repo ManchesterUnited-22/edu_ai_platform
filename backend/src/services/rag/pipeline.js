@@ -11,6 +11,7 @@ import { generateAnswer } from './generator.js';
 import { buildAnswerPrompt } from './promptBuilder.js';
 import { retrieve } from './retriever.js';
 import { checkTextSafety } from '../safety/contentSafety.js';
+import { relatedTopicsFrom } from './relatedTopics.js';
 const refusal = (reason, answer, topScore) => ({
   answer,
   citations: [],
