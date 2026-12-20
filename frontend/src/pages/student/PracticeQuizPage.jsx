@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { createPractice, getPractice, listPractice, submitPractice } from '../../api/quizzes.js';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { createPractice, getPractice, listPractice, submitPractice } from '../../api/practice.js';
+import { listTopics } from '../../api/topics.js';
 import { errorMessage } from '../../api/client.js';
 import ClassPicker from '../../components/common/ClassPicker.jsx';
 import QuestionCard from '../../components/quiz/QuestionCard.jsx';
@@ -26,11 +27,31 @@ const clearDraft = (id) => {
   } catch { /* bỏ qua */ }
 };
 
+function LessonResults({ items }) {
+  if (!items?.length) return null;
+  return (
+    <div className="card">
+      <h3>Kết quả theo bài học</h3>
+      {items.map((r) => (
+        <p key={r.topicId}>
+          <strong>{r.name}</strong>: đúng {r.correct}/{r.total} câu.{' '}
+          {r.status === 'completed'
+            ? 'Em đã hoàn thành bài này.'
+            : 'Chưa hoàn thành: cần đúng từ 70% trên ít nhất 3 câu của bài.'}{' '}
+          <small>Nên ôn lại vào {new Date(r.nextReviewAt).toLocaleDateString('vi-VN')}.</small>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export default function PracticeQuizPage() {
+  const [params] = useSearchParams();
   const [classId, setClassId] = useState(null);
+  const [topics, setTopics] = useState([]);
+  const [topicId, setTopicId] = useState(params.get('topicId') ?? '');
   const [list, setList] = useState(null); // { practiceQuizzes, quota }
   const [count, setCount] = useState(5);
-  const [topic, setTopic] = useState('');
   const [view, setView] = useState(null); // dữ liệu in_progress hoặc submitted
   const [answers, setAnswers] = useState({});
   const [busy, setBusy] = useState(false);
@@ -47,6 +68,27 @@ export default function PracticeQuizPage() {
 
   useEffect(() => { setView(null); load(); }, [load]);
 
+  // Danh sách chương/bài của môn đang chọn
+  useEffect(() => {
+    if (!classId) return;
+    listTopics(classId)
+      .then((data) => {
+        setTopics(data.topics);
+        setTopicId((current) => {
+          if (current && data.topics.some((t) => t.id === current)) return current;
+          return data.topics.find((t) => t.parentId)?.id ?? data.topics[0]?.id ?? '';
+        });
+      })
+      .catch((err) => setError(errorMessage(err)));
+  }, [classId]);
+
+  const chapters = useMemo(
+    () => topics
+      .filter((t) => !t.parentId)
+      .map((c) => ({ ...c, lessons: topics.filter((t) => t.parentId === c.id) })),
+    [topics],
+  );
+
   const run = async (fn) => {
     setBusy(true);
     setError('');
@@ -62,7 +104,7 @@ export default function PracticeQuizPage() {
   const create = (e) => {
     e.preventDefault();
     run(async () => {
-      const data = await createPractice(classId, { count: Number(count), ...(topic.trim() ? { topic: topic.trim() } : {}) });
+      const data = await createPractice(classId, { count: Number(count), topicId });
       setAnswers({});
       setView(data);
       load();
@@ -92,7 +134,14 @@ export default function PracticeQuizPage() {
     writeDraft(view.practice.id, next);
   };
 
-  if (view?.status === 'submitted') return <><QuizResult data={view} onClose={() => setView(null)} /></>;
+  if (view?.status === 'submitted') {
+    return (
+      <>
+        <LessonResults items={view.lessonResults} />
+        <QuizResult data={view} onClose={() => setView(null)} />
+      </>
+    );
+  }
 
   if (view?.status === 'in_progress') {
     const done = Object.keys(answers).length;
@@ -123,8 +172,15 @@ export default function PracticeQuizPage() {
           <label>Số câu{' '}
             <input type="number" min={3} max={10} value={count} onChange={(e) => setCount(e.target.value)} style={{ width: 70 }} />
           </label>
-          <input style={{ flex: 1 }} placeholder="Chủ đề (không bắt buộc)" value={topic} onChange={(e) => setTopic(e.target.value)} />
-          <button className="btn" disabled={busy || !classId || quota?.remaining === 0}>
+          <select style={{ flex: 1 }} value={topicId} onChange={(e) => setTopicId(e.target.value)} required>
+            {chapters.map((c) => (
+              <optgroup key={c.id} label={c.name}>
+                <option value={c.id}>Cả chương: {c.name}</option>
+                {c.lessons.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          <button className="btn" disabled={busy || !classId || !topicId || quota?.remaining === 0}>
             {busy ? 'Đang tạo...' : 'Tạo'}
           </button>
         </div>

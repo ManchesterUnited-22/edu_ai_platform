@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const createPracticeSchema = z.object({
   count: z.number().int().min(3).max(10).default(5),
-  topic: z.string().trim().min(1).max(200).optional(),
+  topicId: z.string().uuid(), // bài học (hoặc chương) muốn luyện
 });
 
 export const submitPracticeSchema = z.object({

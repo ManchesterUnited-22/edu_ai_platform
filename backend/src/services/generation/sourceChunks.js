@@ -23,33 +23,23 @@ export function sampleChunks(chunks, maxChars = MAX_SOURCE_CHARS) {
  *   publishedOnly = true: chỉ lấy tài liệu ĐÃ XUẤT BẢN (dùng cho học sinh tự luyện tập).
  * @returns {Promise<{id:string, documentId:string, fileName:string, pageNumber:number|null, text:string}[]>}
  */
-export async function loadSourceChunks({ classId, documentIds, publishedOnly = false }, deps = {}) {
+export async function loadSourceChunks({ classId, topicIds, publishedOnly = false }, deps = {}) {
   const prisma = deps.prisma ?? defaultPrisma;
-  const requested = documentIds?.length ? [...new Set(documentIds)] : null;
 
   const documents = await prisma.document.findMany({
     where: {
       classId,
       processStatus: 'ready',
-      ...(publishedOnly ? { publishStatus: 'published' } : {}),
-      ...(requested ? { id: { in: requested } } : {}),
+      ...(publishedOnly ? { publishStatus: 'published', scope: 'standard' } : {}),
+      ...(topicIds?.length ? { topicId: { in: topicIds } } : {}),
     },
-    select: { id: true, fileName: true },
+    select: { id: true, fileName: true, topicId: true },
     orderBy: { createdAt: 'asc' },
   });
 
-  if (requested && documents.length !== requested.length) {
-    throw new AppError(
-      'Có tài liệu không thuộc lớp này hoặc chưa xử lý xong',
-      400,
-      'DOCUMENT_NOT_AVAILABLE',
-    );
-  }
   if (documents.length === 0) {
     throw new AppError(
-      publishedOnly
-        ? 'Lớp chưa có tài liệu nào được xuất bản để luyện tập'
-        : 'Lớp chưa có tài liệu nào đã xử lý xong để làm căn cứ',
+      'Bài học này chưa có tài liệu chuẩn nào được xuất bản để tạo câu hỏi',
       409,
       'NO_SOURCE',
     );
@@ -62,9 +52,14 @@ export async function loadSourceChunks({ classId, documentIds, publishedOnly = f
 
   const order = new Map(documents.map((d, i) => [d.id, i]));
   const names = new Map(documents.map((d) => [d.id, d.fileName]));
+  const topicOf = new Map(documents.map((d) => [d.id, d.topicId]));
   const sorted = rows
     .sort((a, b) => order.get(a.documentId) - order.get(b.documentId) || a.chunkIndex - b.chunkIndex)
-    .map((c) => ({ ...c, fileName: names.get(c.documentId) }));
+    .map((c) => ({
+      ...c,
+      fileName: names.get(c.documentId),
+      topicId: topicOf.get(c.documentId) ?? null,
+    }));
 
   if (sorted.length === 0) {
     throw new AppError('Tài liệu chưa có nội dung để làm căn cứ', 409, 'NO_SOURCE');

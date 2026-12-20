@@ -277,6 +277,7 @@ export default function StudentDashboard() {
           <Tile to="/student/materials" icon="book" title="Tài liệu">Đọc nội dung giáo viên đã đăng</Tile>
           <Tile to="/student/ask" icon="chat" title="Hỏi đáp">Hỏi điều chưa hiểu, có trích nguồn từ tài liệu</Tile>
           <Tile to="/student/socratic" icon="steps" title="Giải bài từng bước">Gia sư gợi ý dần, em tự tìm ra đáp án</Tile>
+          <Tile to="/student/learning" icon="topics" title="Lộ trình học">Học theo từng chương, xem tiến độ hoàn thành</Tile>
         </TileGroup>
         <TileGroup title="Kiểm tra">
           <Tile to="/student/quizzes" icon="clipboard" tone="ochre" title="Bài kiểm tra">Làm bài có tính giờ do giáo viên giao</Tile>

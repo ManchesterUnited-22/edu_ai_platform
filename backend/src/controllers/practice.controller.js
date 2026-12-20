@@ -19,7 +19,7 @@ export const create = handle(async (req, res) => {
     user: req.user,
     classId: req.classRecord.id,
     count: req.body.count,
-    topic: req.body.topic,
+    topicId: req.body.topicId,
   });
   return res.status(201).json(data);
 });

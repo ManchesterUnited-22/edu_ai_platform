@@ -6,8 +6,7 @@ import { AppError } from '../../utils/AppError.js';
 import { nextResetVN, startOfDayVN } from '../../utils/quota.js';
 import { filterGeneratedQuestions, requestRawQuestions } from '../generation/questionService.js';
 import { loadSourceChunks } from '../generation/sourceChunks.js';
-import { gradeAnswers } from './scoring.js';
-
+import { recordPracticeResult } from '../progress/masteryService.js';
 const clock = (deps) => (deps.now ?? (() => new Date()))();
 const dailyLimit = (deps) => deps.limit ?? env.PRACTICE_QUIZ_PER_DAY;
 
@@ -77,24 +76,35 @@ export async function getPracticeQuota({ studentId }, deps = {}) {
   return quotaInfo(dailyLimit(deps), await usedToday(prisma, studentId, now), now).quota;
 }
 
-export async function createPracticeQuiz({ user, classId, count = 5, topic }, deps = {}) {
+export async function createPracticeQuiz({ user, classId, count = 5, topicId }, deps = {}) {
   const prisma = deps.prisma ?? defaultPrisma;
   const now = clock(deps);
   const limit = dailyLimit(deps);
+
+  // Bài học (hoặc chương) phải thuộc đúng môn này; chọn chương thì lấy luôn các bài con
+  const topic = await prisma.topic.findFirst({
+    where: { id: topicId, classId },
+    select: { id: true, name: true, children: { select: { id: true, name: true } } },
+  });
+  if (!topic) throw new AppError('Không tìm thấy bài học', 404, 'TOPIC_NOT_FOUND');
+  const nameById = new Map([topic, ...topic.children].map((t) => [t.id, t.name]));
 
   if ((await usedToday(prisma, user.id, now)) >= limit) throw limitReached(limit);
 
   // Lấy chỗ TRƯỚC khi gọi AI (tốn tiền): nhiều yêu cầu song song cũng không vượt được hạn mức
   const placeholder = await prisma.practiceQuiz.create({
-    data: { studentId: user.id, classId, topic: topic ?? null, questions: [] },
+    data: { studentId: user.id, classId, topicId: topic.id, topic: topic.name, questions: [] },
     select: { id: true },
   });
 
   try {
     if ((await usedToday(prisma, user.id, now)) > limit) throw limitReached(limit);
 
-    const chunks = await loadSourceChunks({ classId, publishedOnly: true }, deps);
-    const raw = await requestRawQuestions({ chunks, count, topic }, deps);
+    const chunks = await loadSourceChunks(
+      { classId, topicIds: [...nameById.keys()], publishedOnly: true },
+      deps,
+    );
+    const raw = await requestRawQuestions({ chunks, count, topic: topic.name }, deps);
     const { accepted } = filterGeneratedQuestions(raw, chunks, { count, random: deps.random });
     if (accepted.length === 0) {
       throw new AppError('AI không soạn được câu hỏi hợp lệ nào, hãy thử lại', 502, 'GENERATION_INVALID');
@@ -102,13 +112,16 @@ export async function createPracticeQuiz({ user, classId, count = 5, topic }, de
 
     const questions = accepted.map((q) => {
       const chunk = chunks[q.sourceIndex];
+      // Bài học của câu hỏi = bài của tài liệu làm căn cứ (không tin tên chủ đề do AI tự đặt)
+      const lessonId = chunk.topicId && nameById.has(chunk.topicId) ? chunk.topicId : topic.id;
       return {
         id: randomUUID(),
         text: q.text,
         options: q.options,
         correctIndex: q.correctIndex,
         explanation: q.explanation,
-        topic: q.topic || null,
+        topic: nameById.get(lessonId),
+        topicId: lessonId,
         difficulty: q.difficulty,
         source: { chunkId: chunk.id, fileName: chunk.fileName, pageNumber: chunk.pageNumber ?? null },
       };
@@ -166,11 +179,23 @@ export async function submitPracticeQuiz({ user, practiceId, answers }, deps = {
   const finalAnswers = Object.fromEntries(Object.entries(answers ?? {}).filter(([id]) => valid.has(id)));
   const graded = gradeAnswers(practice.questions, finalAnswers);
 
-  const { count } = await prisma.practiceQuiz.updateMany({
-    where: { id: practice.id, submittedAt: null },
-    data: { answers: finalAnswers, score: graded.score, submittedAt: now },
+  // Nộp bài và cập nhật hồ sơ học tập cùng một transaction: không bao giờ lệch nhau
+  const lessonResults = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.practiceQuiz.updateMany({
+      where: { id: practice.id, submittedAt: null },
+      data: { answers: finalAnswers, score: graded.score, submittedAt: now },
+    });
+    if (count === 0) throw new AppError('Bạn đã nộp quiz này rồi', 409, 'ALREADY_SUBMITTED');
+    return recordPracticeResult(tx, {
+      studentId: user.id,
+      questions: practice.questions,
+      details: graded.details,
+      now,
+    });
   });
-  if (count === 0) throw new AppError('Bạn đã nộp quiz này rồi', 409, 'ALREADY_SUBMITTED');
 
-  return resultView({ ...practice, answers: finalAnswers, score: graded.score, submittedAt: now });
+  return {
+    ...resultView({ ...practice, answers: finalAnswers, score: graded.score, submittedAt: now }),
+    lessonResults,
+  };
 }

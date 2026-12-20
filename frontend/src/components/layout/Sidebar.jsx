@@ -10,7 +10,7 @@ import { useClassStore } from '../../store/classStore.js';
 const NAV = {
   student: [
     { items: [['/student', 'Trang học', 'home', true]] },
-    { title: 'Học', items: [['/student/materials', 'Tài liệu', 'book'], ['/student/ask', 'Hỏi đáp', 'chat'], ['/student/socratic', 'Giải từng bước', 'steps']] },
+    { title: 'Học', items: [['/student/materials', 'Tài liệu', 'book'], ['/student/ask', 'Hỏi đáp', 'chat'], ['/student/socratic', 'Giải từng bước', 'steps'],['/student/learning', 'Lộ trình học', 'topics']] },
     { title: 'Kiểm tra', items: [['/student/quizzes', 'Bài kiểm tra', 'clipboard'], ['/student/practice', 'Luyện tập', 'pencil']] },
     { title: 'Theo dõi', items: [['/student/progress', 'Tiến độ', 'chart'], ['/student/review', 'Gợi ý ôn tập', 'bulb']] },
   ],

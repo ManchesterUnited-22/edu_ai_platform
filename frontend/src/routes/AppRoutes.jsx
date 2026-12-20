@@ -21,7 +21,7 @@ import PracticeQuizPage from '../pages/student/PracticeQuizPage.jsx';
 import ReviewSuggestionsPage from '../pages/student/ReviewSuggestionsPage.jsx';
 import SocraticPage from '../pages/student/SocraticPage.jsx';
 import StudentDashboard from '../pages/student/StudentDashboard.jsx';
-
+import LearningMapPage from '../pages/student/LearningMapPage.jsx';
 // Giáo viên
 import ClassDetailPage from '../pages/teacher/ClassDetailPage.jsx';
 import ClassListPage from '../pages/teacher/ClassListPage.jsx';
@@ -82,6 +82,7 @@ export default function AppRoutes() {
               <Route path="/student/practice" element={<PracticeQuizPage />} />
               <Route path="/student/progress" element={<MyProgressPage />} />
               <Route path="/student/review" element={<ReviewSuggestionsPage />} />
+              <Route path="/student/learning" element={<LearningMapPage />} />
             </Route>
 
             <Route element={<ProtectedRoute role="teacher" />}>
