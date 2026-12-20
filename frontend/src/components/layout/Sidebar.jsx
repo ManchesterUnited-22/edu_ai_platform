@@ -26,25 +26,51 @@ const NAV = [
   },
 ];
 
+// 5 mục chính hiện ở thanh dưới cùng trên điện thoại
+const TABS = [
+  ['/student', 'Trang học', 'home', true],
+  ['/student/materials', 'Tài liệu', 'book'],
+  ['/student/ask', 'Hỏi đáp', 'chat'],
+  ['/student/practice', 'Luyện tập', 'pencil'],
+  ['/student/progress', 'Tiến độ', 'chart'],
+];
+
 export default function Sidebar() {
   const user = useAuthStore((s) => s.user);
   if (!user) return null;
 
   return (
-    <aside className="sidebar">
-      <nav aria-label="Menu chính">
-        {NAV.map((group, i) => (
-          <div className="side-group" key={i}>
-            {group.title && <div className="side-title">{group.title}</div>}
-            {group.items.map(([to, label, icon, end]) => (
-              <NavLink key={to} to={to} end={end} className="side-link">
-                <Icon name={icon} />
-                {label}
-              </NavLink>
-            ))}
-          </div>
+    <>
+      <aside className="sidebar">
+        <nav aria-label="Menu chính">
+          {NAV.map((group, i) => (
+            <div className="side-group" key={i}>
+              {group.title && <div className="side-title">{group.title}</div>}
+              {group.items.map(([to, label, icon, end]) => (
+                <NavLink key={to} to={to} end={end} className="side-link">
+                  <Icon name={icon} />
+                  {label}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="side-tip">
+          <strong>Mẹo nhỏ</strong>
+          <p>Tải tài liệu của em lên để hỏi đáp đúng theo bài đang học.</p>
+          <NavLink to="/student/materials">Mở tài liệu →</NavLink>
+        </div>
+      </aside>
+
+      <nav className="tabbar" aria-label="Menu nhanh">
+        {TABS.map(([to, label, icon, end]) => (
+          <NavLink key={to} to={to} end={end} className="tab">
+            <Icon name={icon} />
+            <span>{label}</span>
+          </NavLink>
         ))}
       </nav>
-    </aside>
+    </>
   );
 }

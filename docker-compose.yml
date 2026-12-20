@@ -23,7 +23,7 @@ services:
   migrate:
     build: ./backend
     env_file: .env
-    command: ["npx", "prisma", "migrate", "deploy"]
+    command: ["npx", "prisma", "db", "push", "--accept-data-loss", "--skip-generate"]
     depends_on:
       postgres:
         condition: service_healthy
