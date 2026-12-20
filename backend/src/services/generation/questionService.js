@@ -1,13 +1,9 @@
-// Sinh bộ câu hỏi trắc nghiệm bằng structured output, lọc chặt trước khi lưu (luôn ở trạng thái draft)
 import { z } from 'zod';
-import defaultPrisma from '../../config/db.js';
-import { AppError } from '../../utils/AppError.js';
 import { generatedQuestionSchema } from '../../validators/question.validator.js';
 import { loadPrompt } from './promptLoader.js';
 import { questionsJsonSchema } from './schemas.js';
-import { buildGenerationPrompt, loadSourceChunks } from './sourceChunks.js';
+import { buildGenerationPrompt } from './sourceChunks.js';
 import { generateValidated } from './structured.js';
-
 // Phương án trỏ sang phương án khác ("Cả A và B", "Tất cả các đáp án trên"...) sẽ hỏng khi xáo trộn
 const REFERS_TO_OTHER_OPTIONS =
   /(tất cả|cả)\s+(các\s+)?(đáp án|phương án)|không\s+có\s+(đáp án|phương án)\s+nào|\bcả\s+[a-d]\s*(và|,)\s*[a-d]\b/i;
@@ -97,55 +93,3 @@ export async function requestRawQuestions({ chunks, count, difficulty, topic }, 
   return questions;
 }
 
-export async function generateQuestions(
-  { classId, documentIds, count = 10, difficulty, topic },
-  deps = {},
-) {
-  const prisma = deps.prisma ?? defaultPrisma;
-  const random = deps.random ?? Math.random;
-
-  const chunks = await loadSourceChunks({ classId, documentIds }, deps);
-  const rawQuestions = await requestRawQuestions({ chunks, count, difficulty, topic }, deps);
-
-  const existing = await prisma.question.findMany({ where: { classId }, select: { text: true } });
-  const seen = new Set(existing.map((q) => normalizeKey(q.text)));
-  const { accepted, skipped } = filterGeneratedQuestions(rawQuestions, chunks, { count, seen, random });
-
-  if (accepted.length === 0) {
-    throw new AppError('AI không soạn được câu hỏi hợp lệ nào, hãy thử lại', 502, 'GENERATION_INVALID');
-  }
-
-  const created = await prisma.$transaction(
-    accepted.map((q) =>
-      prisma.question.create({
-        data: {
-          classId,
-          sourceChunkId: q.sourceChunkId,
-          text: q.text,
-          options: q.options,
-          correctIndex: q.correctIndex,
-          explanation: q.explanation,
-          topic: q.topic || null,
-          difficulty: q.difficulty,
-        },
-        select: QUESTION_SELECT,
-      }),
-    ),
-  );
-
-  return { requested: count, created: created.length, skipped, questions: created };
-}
-
-export const QUESTION_SELECT = {
-  id: true,
-  classId: true,
-  sourceChunkId: true,
-  text: true,
-  options: true,
-  correctIndex: true,
-  explanation: true,
-  topic: true,
-  difficulty: true,
-  status: true,
-  createdAt: true,
-};

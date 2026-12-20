@@ -1,4 +1,3 @@
-// ───────── Enums (giá trị khớp với src/config/constants.js) ─────────
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,57 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  admin
-  teacher
-  student
-  parent
-}
-
-enum AccountStatus {
-  pending
-  active
-  rejected
-  suspended
-}
-
-enum TeacherType {
-  institution
-  independent
-  online
-}
-
-enum VerificationLevel {
-  basic
-  verified
-  trusted
-}
-
-enum VerificationStatus {
-  draft
+enum ProcessStatus {
+  uploaded
   processing
-  admin_review
-  needs_more_information
-  approved
-  rejected
-}
-
-enum VerificationTrack {
-  active_teacher
-  retired_teacher
-  teaching_student
-  new_graduate
-  language_teacher
-}
-
-enum VerificationDocumentKind {
-  identity
-  face_video
-  teaching_credential
-  employment_proof
-  transcript
-  language_certificate
-  other
+  ready
+  failed
 }
 
 enum ContentStatus {
@@ -68,204 +21,51 @@ enum ContentStatus {
   revoked
 }
 
-enum ProcessStatus {
-  uploaded
-  processing
-  ready
-  failed
+// standard = kho kiến thức chuẩn (nạp bằng script), personal = tài liệu của học sinh
+enum DocScope {
+  standard
+  personal
 }
 
-enum ContentType {
-  outline
-  lecture_outline
+enum LessonStatus {
+  not_started
+  in_progress
+  completed
 }
 
-enum ReportStatus {
-  open
-  resolved
-  dismissed
-}
-
-enum NotificationType {
-  inactive
-  score_drop
-  low_quiz
-}
-
-enum LoginChallengeStatus {
-  pending
-  approved
-  rejected
-  used
-  expired
-}
-
-// ───────── Người dùng & lớp học ─────────
+// ───────── Người dùng (chỉ học sinh) ─────────
 model User {
-  id                     String            @id @default(uuid())
-  email                  String            @unique
-  passwordHash           String
-  fullName               String
-  role                   Role
-  status                 AccountStatus     @default(active)
-  teacherType            TeacherType?
-  verificationLevel      VerificationLevel @default(basic)
-  teacherBio             String?
-  teacherSubjects        String?
-  teacherExperienceYears Int?
-  institutionEmail       String?
-  mfaEnabled             Boolean           @default(false)
-  mfaSecret              String?
-  mfaPendingSecret       String?
-  mfaRecoveryCodes       Json?
-  mfaEnrolledAt          DateTime?
-  tokenVersion           Int               @default(0)
-  createdAt              DateTime          @default(now())
-
-  classesTaught        Class[]               @relation("TeacherClasses")
-  enrollments          Enrollment[]
-  documents            Document[]
-  contents             GeneratedContent[]
-  attempts             QuizAttempt[]
-  practiceQuizzes      PracticeQuiz[]
-  qaLogs               QaLog[]
-  answerReports        AnswerReport[]
-  notifications        Notification[]
-  parentLinks          ParentLink[]          @relation("ParentSide")
-  studentLinks         ParentLink[]          @relation("StudentSide")
-  linkCodes            LinkCode[]            @relation("CodeOwner")
-  usedCodes            LinkCode[]            @relation("CodeUsedBy")
-  securityTargets      SecurityEvent[]       @relation("SecurityTarget")
-  securityActors       SecurityEvent[]       @relation("SecurityActor")
-  teacherVerifications TeacherVerification[]
-  verificationReviews  TeacherVerification[] @relation("VerificationReviewer")
-  loginChallenges      LoginChallenge[]
-  trustedDevices       TrustedDevice[]
-  aiUsages             AiUsage[]
-}
-
-model LoginChallenge {
-  id            String                @id @default(uuid())
-  userId        String
-  tokenHash     String                @unique
-  codeHash      String
-  status        LoginChallengeStatus  @default(pending)
-  ipAddress     String?
-  userAgent     String?
-  deviceLabel   String?
-  attempts      Int                   @default(0)
-  expiresAt     DateTime
-  approvedAt    DateTime?
-  usedAt        DateTime?
-  createdAt     DateTime              @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
-  @@index([status, expiresAt])
-}
-
-model TrustedDevice {
   id           String   @id @default(uuid())
-  userId       String
-  tokenHash    String   @unique
-  label        String?
-  ipAddress    String?
-  userAgent    String?
-  expiresAt    DateTime
-  lastSeenAt   DateTime @default(now())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  tokenVersion Int      @default(0)
   createdAt    DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, expiresAt])
-}
-
-model TeacherVerification {
-  id                 String             @id @default(uuid())
-  userId             String
-  track              VerificationTrack
-  status             VerificationStatus @default(draft)
-  aiScore            Int?
-  aiLabel            String?
-  aiReasons          Json?
-  aiSource           String?
-  submittedAt        DateTime?
-  reviewedAt         DateTime?
-  reviewerId         String?
-  reviewNote         String?
-  faceVideoConsentAt DateTime?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-
-  user      User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviewer  User?                         @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
-  documents TeacherVerificationDocument[]
-
-  @@index([userId, createdAt])
-  @@index([status, createdAt])
-}
-
-model TeacherVerificationDocument {
-  id             String                   @id @default(uuid())
-  verificationId String
-  kind           VerificationDocumentKind
-  fileName       String
-  filePath       String
-  mimeType       String
-  createdAt      DateTime                 @default(now())
-
-  verification TeacherVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
-
-  @@index([verificationId, kind])
-}
-
-enum SecurityEventType {
-  failed_teacher_login
-  teacher_role_misuse
-  pending_teacher_access
-  teacher_ai_review
-  teacher_verification_document_view
-}
-
-model SecurityEvent {
-  id           String            @id @default(uuid())
-  type         SecurityEventType
-  targetUserId String?
-  actorUserId  String?
-  emailHint    String?
-  ipAddress    String?
-  userAgent    String?
-  riskScore    Int               @default(0)
-  riskReasons  Json?
-  metadata     Json?
-  createdAt    DateTime          @default(now())
-  resolvedAt   DateTime?
-
-  targetUser User? @relation("SecurityTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
-  actorUser  User? @relation("SecurityActor", fields: [actorUserId], references: [id], onDelete: SetNull)
-
-  @@index([type, createdAt])
-  @@index([targetUserId, createdAt])
-}
-
-model Class {
-  id              String             @id @default(uuid())
-  name            String
-  subject         String
-  teacherId       String
-  createdAt       DateTime           @default(now())
-  topics          Topic[]
-  teacher         User               @relation("TeacherClasses", fields: [teacherId], references: [id])
   enrollments     Enrollment[]
   documents       Document[]
-  contents        GeneratedContent[]
-  questions       Question[]
-  quizzes         Quiz[]
+  practiceQuizzes PracticeQuiz[]
+  qaLogs          QaLog[]
+  aiUsages        AiUsage[]
+  lessonProgress  LessonProgress[]
+  topicMastery    TopicMastery[]
+}
+
+// ───────── Môn học (Class cũ). Khối lớp lưu ở gradeLevel ─────────
+model Class {
+  id         String   @id @default(uuid())
+  name       String
+  subject    String
+  gradeLevel Int
+  createdAt  DateTime @default(now())
+
+  topics          Topic[]
+  enrollments     Enrollment[]
+  documents       Document[]
   practiceQuizzes PracticeQuiz[]
   qaLogs          QaLog[]
 
-  @@index([teacherId])
+  @@unique([gradeLevel, subject])
 }
 
 model Enrollment {
@@ -281,11 +81,45 @@ model Enrollment {
   @@index([studentId])
 }
 
+// ───────── Chương (parentId = null) và Bài (parentId = id chương) ─────────
+model Topic {
+  id        String   @id @default(uuid())
+  classId   String
+  name      String
+  parentId  String?
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  class         Class               @relation(fields: [classId], references: [id], onDelete: Cascade)
+  parent        Topic?              @relation("TopicTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Topic[]             @relation("TopicTree")
+  prerequisites TopicPrerequisite[] @relation("Dependent")
+  requiredBy    TopicPrerequisite[] @relation("Required")
+  documents     Document[]
+  progress      LessonProgress[]
+  mastery       TopicMastery[]
+
+  @@unique([classId, name])
+  @@index([classId])
+}
+
+model TopicPrerequisite {
+  topicId        String
+  prerequisiteId String
+
+  topic        Topic @relation("Dependent", fields: [topicId], references: [id], onDelete: Cascade)
+  prerequisite Topic @relation("Required", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+
+  @@id([topicId, prerequisiteId])
+}
+
 // ───────── Tài liệu & chunk (nguồn cho RAG) ─────────
 model Document {
   id            String        @id @default(uuid())
   classId       String
-  uploaderId    String
+  topicId       String?       // bài học mà tài liệu thuộc về (kho chuẩn)
+  uploaderId    String?       // chủ sở hữu khi scope = personal
+  scope         DocScope      @default(standard)
   fileName      String
   filePath      String
   mimeType      String
@@ -295,11 +129,14 @@ model Document {
   publishedAt   DateTime?
   createdAt     DateTime      @default(now())
 
-  class    Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
-  uploader User    @relation(fields: [uploaderId], references: [id])
+  class    Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  topic    Topic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  uploader User?  @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
   chunks   Chunk[]
 
   @@index([classId, publishStatus])
+  @@index([scope, uploaderId])
+  @@index([topicId])
 }
 
 model Chunk {
@@ -310,107 +147,50 @@ model Chunk {
   pageNumber  Int?
   embeddingId String? // id của vector trong ChromaDB
 
-  document  Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  questions Question[]
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@unique([documentId, chunkIndex])
 }
 
-// ───────── Nội dung AI sinh (đề cương, outline) ─────────
-model GeneratedContent {
-  id          String        @id @default(uuid())
-  classId     String
-  authorId    String
-  type        ContentType
-  title       String
-  body        Json
-  status      ContentStatus @default(draft)
-  version     Int           @default(1)
-  publishedAt DateTime?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-
-  class     Class      @relation(fields: [classId], references: [id], onDelete: Cascade)
-  author    User       @relation(fields: [authorId], references: [id])
-  questions Question[]
-
-  @@index([classId, status])
-}
-
-// ───────── Câu hỏi & quiz ─────────
-model Question {
-  id            String        @id @default(uuid())
-  classId       String
-  contentId     String?
-  sourceChunkId String?
-  text          String
-  options       Json // ["A...", "B...", "C...", "D..."]
-  correctIndex  Int
-  explanation   String?
-  topic         String?
-  difficulty    Int           @default(1)
-  status        ContentStatus @default(draft)
-  createdAt     DateTime      @default(now())
-
-  class         Class             @relation(fields: [classId], references: [id], onDelete: Cascade)
-  content       GeneratedContent? @relation(fields: [contentId], references: [id], onDelete: SetNull)
-  sourceChunk   Chunk?            @relation(fields: [sourceChunkId], references: [id], onDelete: SetNull)
-  quizQuestions QuizQuestion[]
-
-  @@index([classId, topic])
-}
-
-// Quiz chính thức do giáo viên tạo
-model Quiz {
-  id              String        @id @default(uuid())
-  classId         String
-  title           String
-  durationMinutes Int
-  maxAttempts     Int           @default(2)
-  opensAt         DateTime?
-  closesAt        DateTime?
-  status          ContentStatus @default(draft)
-  createdAt       DateTime      @default(now())
-
-  class     Class          @relation(fields: [classId], references: [id], onDelete: Cascade)
-  questions QuizQuestion[]
-  attempts  QuizAttempt[]
-}
-
-model QuizQuestion {
-  quizId     String
-  questionId String
-  position   Int
-
-  quiz     Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id])
-
-  @@id([quizId, questionId])
-}
-
-// submittedAt = null nghĩa là đang làm bài -> dùng để khóa chat
-model QuizAttempt {
-  id          String    @id @default(uuid())
-  quizId      String
+// ───────── Tiến độ & lỗ hổng kiến thức ─────────
+model LessonProgress {
+  id          String       @id @default(uuid())
   studentId   String
-  attemptNo   Int
-  answers     Json?
-  score       Float?
-  startedAt   DateTime  @default(now())
-  submittedAt DateTime?
+  topicId     String
+  status      LessonStatus @default(not_started)
+  bestScore   Float        @default(0)
+  completedAt DateTime?
+  updatedAt   DateTime     @updatedAt
 
-  quiz    Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  student User @relation(fields: [studentId], references: [id])
+  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  topic   Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
 
-  @@unique([quizId, studentId, attemptNo])
-  @@index([studentId, submittedAt])
+  @@unique([studentId, topicId])
 }
 
-// Quiz luyện tập học sinh tự tạo (giới hạn theo ngày)
+model TopicMastery {
+  id           String    @id @default(uuid())
+  studentId    String
+  topicId      String
+  correctCount Int       @default(0)
+  wrongCount   Int       @default(0)
+  box          Int       @default(0)
+  lastWrongAt  DateTime?
+  nextReviewAt DateTime?
+
+  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  topic   Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, topicId])
+  @@index([studentId, nextReviewAt])
+}
+
+// ───────── Luyện tập, hỏi đáp, hạn mức ─────────
 model PracticeQuiz {
   id          String    @id @default(uuid())
   studentId   String
   classId     String
+  topicId     String?
   topic       String?
   questions   Json
   answers     Json?
@@ -424,33 +204,6 @@ model PracticeQuiz {
   @@index([studentId, createdAt])
 }
 
-// ───────── Phụ huynh ─────────
-model ParentLink {
-  id        String   @id @default(uuid())
-  parentId  String
-  studentId String
-  createdAt DateTime @default(now())
-
-  parent  User @relation("ParentSide", fields: [parentId], references: [id], onDelete: Cascade)
-  student User @relation("StudentSide", fields: [studentId], references: [id], onDelete: Cascade)
-
-  @@unique([parentId, studentId])
-}
-
-// Mã liên kết có hạn, dùng một lần
-model LinkCode {
-  id        String    @id @default(uuid())
-  code      String    @unique
-  studentId String
-  expiresAt DateTime
-  usedAt    DateTime?
-  usedById  String?
-
-  student User  @relation("CodeOwner", fields: [studentId], references: [id], onDelete: Cascade)
-  usedBy  User? @relation("CodeUsedBy", fields: [usedById], references: [id])
-}
-
-// ───────── Hỏi-đáp, báo cáo sai, thông báo ─────────
 model QaLog {
   id        String   @id @default(uuid())
   studentId String
@@ -462,9 +215,8 @@ model QaLog {
   refused   Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  student User           @relation(fields: [studentId], references: [id])
-  class   Class          @relation(fields: [classId], references: [id])
-  reports AnswerReport[]
+  student User  @relation(fields: [studentId], references: [id])
+  class   Class @relation(fields: [classId], references: [id])
 
   @@index([classId, createdAt])
   @@index([studentId, createdAt])
@@ -479,58 +231,4 @@ model AiUsage {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, kind, createdAt])
-}
-
-model AnswerReport {
-  id         String       @id @default(uuid())
-  qaLogId    String
-  reporterId String
-  reason     String
-  status     ReportStatus @default(open)
-  createdAt  DateTime     @default(now())
-
-  qaLog    QaLog @relation(fields: [qaLogId], references: [id], onDelete: Cascade)
-  reporter User  @relation(fields: [reporterId], references: [id])
-}
-
-model Notification {
-  id        String           @id @default(uuid())
-  userId    String
-  type      NotificationType
-  message   String
-  readAt    DateTime?
-  createdAt DateTime         @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, readAt])
-}
-
-// ───────── Cây chủ đề & quan hệ tiên quyết (nguồn gốc của Graph) ─────────
-model Topic {
-  id        String   @id @default(uuid())
-  classId   String
-  name      String
-  parentId  String?
-  createdAt DateTime @default(now())
-
-  class         Class               @relation(fields: [classId], references: [id], onDelete: Cascade)
-  parent        Topic?              @relation("TopicTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children      Topic[]             @relation("TopicTree")
-  prerequisites TopicPrerequisite[] @relation("Dependent")
-  requiredBy    TopicPrerequisite[] @relation("Required")
-
-  @@unique([classId, name])
-  @@index([classId])
-}
-
-// topicId "cần biết trước" prerequisiteId
-model TopicPrerequisite {
-  topicId        String
-  prerequisiteId String
-
-  topic        Topic @relation("Dependent", fields: [topicId], references: [id], onDelete: Cascade)
-  prerequisite Topic @relation("Required", fields: [prerequisiteId], references: [id], onDelete: Cascade)
-
-  @@id([topicId, prerequisiteId])
 }

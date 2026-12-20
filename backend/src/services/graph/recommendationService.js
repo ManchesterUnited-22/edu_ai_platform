@@ -1,4 +1,4 @@
-// Chủ đề yếu (từ PostgreSQL) + chủ đề tiên quyết -> gợi ý ôn tập kèm chunk đã publish.
+// Chủ đề yếu + chủ đề tiên quyết -> gợi ý ôn tập kèm đoạn tài liệu chuẩn của đúng bài đó.
 import defaultPrisma from '../../config/db.js';
 import { getStudentProgress } from '../progress/progressService.js';
 import { collectPrerequisites } from './prerequisiteService.js';
@@ -7,41 +7,29 @@ const MAX_DEPTH = 4;
 const MAX_CHUNKS_PER_TOPIC = 2;
 const EXCERPT = 400;
 
-/** Các cặp {topicId, chunkId} của tài liệu ĐÃ PUBLISH, suy ra từ câu hỏi (topic + sourceChunkId). */
-async function loadChunkTopicPairs(prisma, documentWhere = {}) {
-  const questions = await prisma.question.findMany({
+/** topicId -> vài đoạn đầu của tài liệu chuẩn đã xuất bản gắn với bài đó. */
+async function loadChunksByTopic(prisma, classId, topicIds) {
+  if (topicIds.length === 0) return new Map();
+  const rows = await prisma.chunk.findMany({
     where: {
-      topic: { not: null },
-      sourceChunkId: { not: null },
-      sourceChunk: { document: { publishStatus: 'published', ...documentWhere } },
+      document: { classId, scope: 'standard', publishStatus: 'published', topicId: { in: topicIds } },
     },
-    select: { classId: true, topic: true, sourceChunkId: true },
+    orderBy: [{ documentId: 'asc' }, { chunkIndex: 'asc' }],
+    select: {
+      id: true,
+      text: true,
+      pageNumber: true,
+      document: { select: { topicId: true, fileName: true } },
+    },
   });
-  if (questions.length === 0) return [];
 
-  const topics = await prisma.topic.findMany({
-    where: { classId: { in: [...new Set(questions.map((q) => q.classId))] } },
-    select: { id: true, classId: true, name: true },
-  });
-  const idByKey = new Map(topics.map((t) => [`${t.classId}|${t.name}`, t.id]));
-
-  const pairs = new Map();
-  for (const q of questions) {
-    const topicId = idByKey.get(`${q.classId}|${q.topic}`);
-    if (topicId) pairs.set(`${topicId}|${q.sourceChunkId}`, { topicId, chunkId: q.sourceChunkId });
+  const byTopic = new Map();
+  for (const row of rows) {
+    const list = byTopic.get(row.document.topicId) ?? [];
+    if (list.length < MAX_CHUNKS_PER_TOPIC) list.push(row);
+    byTopic.set(row.document.topicId, list);
   }
-  return [...pairs.values()];
-}
-
-async function loadSource(prisma, classId, weakIds, edges) {
-  const prereqOf = new Map(weakIds.map((id) => [id, collectPrerequisites(edges, id, MAX_DEPTH)]));
-  const pairs = await loadChunkTopicPairs(prisma, { classId });
-  const chunkIdsOf = new Map();
-  for (const { topicId, chunkId } of pairs) {
-    if (!chunkIdsOf.has(topicId)) chunkIdsOf.set(topicId, []);
-    chunkIdsOf.get(topicId).push(chunkId);
-  }
-  return { prereqOf, chunkIdsOf };
+  return byTopic;
 }
 
 export async function getRecommendations({ studentId, classId }, deps = {}) {
@@ -59,37 +47,28 @@ export async function getRecommendations({ studentId, classId }, deps = {}) {
   ]);
   const idByName = new Map(topics.map((t) => [t.name, t.id]));
   const nameById = new Map(topics.map((t) => [t.id, t.name]));
+
   const weakIds = weakTopics.map((w) => idByName.get(w.topic)).filter(Boolean);
+  const prereqOf = new Map(weakIds.map((id) => [id, collectPrerequisites(edges, id, MAX_DEPTH)]));
 
-  const source = await loadSource(prisma, classId, weakIds, edges);
-
-  const wantedChunkIds = [...new Set([...source.chunkIdsOf.values()].flat())];
-  const chunks = wantedChunkIds.length
-    ? await prisma.chunk.findMany({
-        where: { id: { in: wantedChunkIds }, document: { classId, publishStatus: 'published' } },
-        select: { id: true, text: true, pageNumber: true, document: { select: { fileName: true } } },
-      })
-    : [];
-  const chunkById = new Map(chunks.map((c) => [c.id, c]));
+  const wanted = new Set(weakIds);
+  for (const list of prereqOf.values()) list.forEach((p) => wanted.add(p.id));
+  const chunksByTopic = await loadChunksByTopic(prisma, classId, [...wanted]);
 
   const recommendations = weakTopics.map((weak) => {
     const topicId = idByName.get(weak.topic);
     // Nền tảng sâu nhất ôn trước, chủ đề yếu ôn cuối
-    const prerequisites = (source.prereqOf.get(topicId) ?? []).sort((a, b) => b.depth - a.depth);
+    const prerequisites = (prereqOf.get(topicId) ?? []).sort((a, b) => b.depth - a.depth);
     const order = topicId ? [...prerequisites.map((p) => p.id), topicId] : [];
 
     const materials = order.flatMap((id) =>
-      (source.chunkIdsOf.get(id) ?? [])
-        .map((chunkId) => chunkById.get(chunkId))
-        .filter(Boolean)
-        .slice(0, MAX_CHUNKS_PER_TOPIC)
-        .map((c) => ({
-          topic: nameById.get(id),
-          chunkId: c.id,
-          fileName: c.document.fileName,
-          pageNumber: c.pageNumber,
-          excerpt: c.text.slice(0, EXCERPT),
-        })),
+      (chunksByTopic.get(id) ?? []).map((c) => ({
+        topic: nameById.get(id),
+        chunkId: c.id,
+        fileName: c.document.fileName,
+        pageNumber: c.pageNumber,
+        excerpt: c.text.slice(0, EXCERPT),
+      })),
     );
     return {
       topic: weak.topic,

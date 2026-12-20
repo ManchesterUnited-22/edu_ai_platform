@@ -1,36 +1,11 @@
-// [GV] Quản lý cây chủ đề và quan hệ tiên quyết; [GV, HS] xem
+// [HS] Cây Chương → Bài của một môn học
 import { Router } from 'express';
-import {
-  addPrereq,
-  create,
-  list,
-  remove,
-  removePrereq,
-  update,
-} from '../controllers/topic.controller.js';
+import { list } from '../controllers/topic.controller.js';
 import { authenticate } from '../middlewares/auth.js';
-import { requireClassMember, requireOwnedClass } from '../middlewares/classAccess.js';
-import { requireRole } from '../middlewares/rbac.js';
-import { validate } from '../middlewares/validate.js';
-import {
-  createTopicSchema,
-  prerequisiteSchema,
-  updateTopicSchema,
-} from '../validators/topic.validator.js';
+import { requireClassMember } from '../middlewares/classAccess.js';
 
 const router = Router();
-const teacher = [authenticate, requireRole('teacher'), requireOwnedClass];
 
-router.get('/classes/:classId/topics', authenticate, requireRole('teacher', 'student'), requireClassMember, list);
-router.post('/classes/:classId/topics', ...teacher, validate(createTopicSchema), create);
-router.patch('/classes/:classId/topics/:topicId', ...teacher, validate(updateTopicSchema), update);
-router.delete('/classes/:classId/topics/:topicId', ...teacher, remove);
-router.post(
-  '/classes/:classId/topics/:topicId/prerequisites',
-  ...teacher,
-  validate(prerequisiteSchema),
-  addPrereq,
-);
-router.delete('/classes/:classId/topics/:topicId/prerequisites/:prerequisiteId', ...teacher, removePrereq);
+router.get('/classes/:classId/topics', authenticate, requireClassMember, list);
 
 export default router;

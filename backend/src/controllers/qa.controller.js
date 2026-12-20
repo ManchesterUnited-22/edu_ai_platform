@@ -16,7 +16,7 @@ export const ask = async (req, res, next) => {
 
 export const history = async (req, res, next) => {
   try {
-    const logs = await listHistory({ user: req.user, classId: req.classRecord.id });
+    const logs = await listHistory({ studentId: req.user.id, classId: req.classRecord.id });
     return res.json({ history: logs });
   } catch (error) {
     return next(error);

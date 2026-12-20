@@ -3,17 +3,9 @@ import { Router } from 'express';
 import { recommendations } from '../controllers/recommendation.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 import { requireClassMember } from '../middlewares/classAccess.js';
-import { requireRole } from '../middlewares/rbac.js';
 
 const router = Router();
 
-router.get(
-  '/classes/:classId/recommendations',
-  authenticate,
-  requireRole('student'),
-  requireClassMember,
-  
-  recommendations,
-);
+router.get('/classes/:classId/recommendations', authenticate, requireClassMember, recommendations);
 
 export default router;

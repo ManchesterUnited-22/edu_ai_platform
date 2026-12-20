@@ -1,103 +1,52 @@
 import bcrypt from 'bcryptjs';
 import prisma from '../src/config/db.js';
 
-const demoUsers = [
+const COURSES = [
   {
-    email: 'teacher@example.com',
-    password: 'Teacher123!',
-    fullName: 'Giáo viên Demo',
-    role: 'teacher',
-  },
-  {
-    email: 'student@example.com',
-    password: 'Student123!',
-    fullName: 'Học sinh Demo',
-    role: 'student',
-  },
-  {
-    email: 'parent@example.com',
-    password: 'Parent123!',
-    fullName: 'Phụ huynh Demo',
-    role: 'parent',
+    gradeLevel: 12,
+    subject: 'Toán',
+    name: 'Toán 12',
+    chapters: [
+      {
+        name: 'Chương 1. Ứng dụng đạo hàm',
+        lessons: ['Tính đơn điệu của hàm số', 'Cực trị của hàm số'],
+      },
+    ],
   },
 ];
 
-if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
-  demoUsers.push({
-    email: process.env.ADMIN_EMAIL,
-    password: process.env.ADMIN_PASSWORD,
-    fullName: process.env.ADMIN_NAME || 'Quản trị viên',
-    role: 'admin',
+const ensureTopic = (classId, name, parentId, position) =>
+  prisma.topic.upsert({
+    where: { classId_name: { classId, name } },
+    update: { parentId, position },
+    create: { classId, name, parentId, position },
   });
+
+async function seed() {
+  await prisma.user.upsert({
+    where: { email: 'student@example.com' },
+    update: { fullName: 'Học sinh Demo' },
+    create: {
+      email: 'student@example.com',
+      passwordHash: bcrypt.hashSync('Student123!', 10),
+      fullName: 'Học sinh Demo',
+    },
+  });
+
+  for (const course of COURSES) {
+    const cls = await prisma.class.upsert({
+      where: { gradeLevel_subject: { gradeLevel: course.gradeLevel, subject: course.subject } },
+      update: { name: course.name },
+      create: { name: course.name, subject: course.subject, gradeLevel: course.gradeLevel },
+    });
+    for (const [ci, chapter] of course.chapters.entries()) {
+      const chapterTopic = await ensureTopic(cls.id, chapter.name, null, ci + 1);
+      for (const [li, lesson] of chapter.lessons.entries()) {
+        await ensureTopic(cls.id, lesson, chapterTopic.id, li + 1);
+      }
+    }
+  }
+  console.log('Seed xong');
 }
 
-const upsertUser = (user) =>
-  prisma.user.upsert({
-    where: { email: user.email },
-    update: { fullName: user.fullName, role: user.role, status: 'active' },
-    create: {
-      email: user.email,
-      passwordHash: bcrypt.hashSync(user.password, 10),
-      fullName: user.fullName,
-      role: user.role,
-    },
-  });
-
-const seed = async () => {
-  const [teacher, student, parent] = await Promise.all(demoUsers.map(upsertUser));
-
-  const existingClass = await prisma.class.findFirst({
-    where: { teacherId: teacher.id, name: 'Toán 10 - Demo' },
-  });
-
-  const demoClass =
-    existingClass ??
-    (await prisma.class.create({
-      data: {
-        name: 'Toán 10 - Demo',
-        subject: 'Toán',
-        teacherId: teacher.id,
-      },
-    }));
-
-  await prisma.enrollment.upsert({
-    where: {
-      classId_studentId: {
-        classId: demoClass.id,
-        studentId: student.id,
-      },
-    },
-    update: {},
-    create: {
-      classId: demoClass.id,
-      studentId: student.id,
-    },
-  });
-
-  await prisma.parentLink.upsert({
-    where: {
-      parentId_studentId: {
-        parentId: parent.id,
-        studentId: student.id,
-      },
-    },
-    update: {},
-    create: {
-      parentId: parent.id,
-      studentId: student.id,
-    },
-  });
-
-  console.log('Đã seed dữ liệu demo:', {
-    users: 3,
-    classId: demoClass.id,
-    studentEmail: student.email,
-    parentEmail: parent.email,
-  });
-};
-
-try {
-  await seed();
-} finally {
-  await prisma.$disconnect();
-}
+seed().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());

@@ -3,7 +3,13 @@ import { socraticStep } from '../services/generation/socraticService.js';
 
 export const solveStep = async (req, res, next) => {
   try {
-    return res.json(await socraticStep({ problem: req.body.problem, messages: req.body.messages }));
+    return res.json(
+      await socraticStep({
+        problem: req.body.problem,
+        messages: req.body.messages,
+        classId: req.classRecord.id,
+      }),
+    );
   } catch (error) {
     return next(error);
   }
