@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import CitationCard from './CitationCard.jsx';
-import ReportWrongAnswerButton from './ReportWrongAnswerButton.jsx';
 import formatMath from '../../utils/formatMath.js';
 
 function RelatedTopics({ topics }) {
@@ -38,7 +37,7 @@ export default function ChatBox({ items, busy }) {
               <CitationCard key={c.chunkId ?? c.index} citation={c} />
             ))}
             {it.refused && <RelatedTopics topics={it.relatedTopics} />}
-            {it.qaLogId && !it.refused && <ReportWrongAnswerButton qaLogId={it.qaLogId} />}
+            
           </div>
         </div>
       ))}
