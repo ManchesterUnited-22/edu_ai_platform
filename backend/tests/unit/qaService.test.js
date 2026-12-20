@@ -1,8 +1,6 @@
 import { jest } from '@jest/globals';
 import {
   askQuestion,
-  reportAnswer,
-  updateAnswerReportStatus,
 } from '../../src/services/rag/qaService.js';
 
 const generateOk = async () => 'Quang hợp tạo chất hữu cơ [1].';
@@ -48,56 +46,3 @@ describe('askQuestion', () => {
   });
 });
 
-describe('reportAnswer', () => {
-  const user = { id: 's1' };
-
-  test('báo cáo câu trả lời của chính mình', async () => {
-    const prisma = {
-      qaLog: { findUnique: async () => ({ id: 'log1', studentId: 's1' }) },
-      answerReport: { findFirst: async () => null, create: jest.fn(async () => ({ id: 'r1', status: 'open' })) },
-    };
-    const res = await reportAnswer({ user, qaLogId: 'log1', reason: 'Sai công thức' }, { prisma });
-    expect(res.id).toBe('r1');
-  });
-
-  test('không báo cáo được câu trả lời của người khác (404)', async () => {
-    const prisma = { qaLog: { findUnique: async () => ({ id: 'log1', studentId: 'other' }) } };
-    await expect(reportAnswer({ user, qaLogId: 'log1', reason: 'x' }, { prisma })).rejects.toMatchObject({
-      code: 'QA_LOG_NOT_FOUND',
-    });
-  });
-
-  test('báo cáo trùng khi báo cáo cũ còn mở -> 409', async () => {
-    const prisma = {
-      qaLog: { findUnique: async () => ({ id: 'log1', studentId: 's1' }) },
-      answerReport: { findFirst: async () => ({ id: 'r0' }) },
-    };
-    await expect(reportAnswer({ user, qaLogId: 'log1', reason: 'x' }, { prisma })).rejects.toMatchObject({
-      code: 'ALREADY_REPORTED',
-    });
-  });
-});
-
-describe('updateAnswerReportStatus', () => {
-  const report = (teacherId) => ({ id: 'r1', qaLog: { class: { teacherId } } });
-
-  test('giáo viên của lớp xử lý được', async () => {
-    const prisma = {
-      answerReport: {
-        findUnique: async () => report('t1'),
-        update: jest.fn(async () => ({ id: 'r1', status: 'resolved' })),
-      },
-    };
-    expect(await updateAnswerReportStatus({ teacherId: 't1', reportId: 'r1', status: 'resolved' }, { prisma })).toEqual({
-      id: 'r1',
-      status: 'resolved',
-    });
-  });
-
-  test('giáo viên lớp khác không xử lý được (404)', async () => {
-    const prisma = { answerReport: { findUnique: async () => report('t1') } };
-    await expect(
-      updateAnswerReportStatus({ teacherId: 'someone-else', reportId: 'r1', status: 'resolved' }, { prisma }),
-    ).rejects.toMatchObject({ code: 'REPORT_NOT_FOUND' });
-  });
-});

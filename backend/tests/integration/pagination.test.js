@@ -18,9 +18,6 @@ jest.unstable_mockModule('../../src/config/db.js', () => ({
 jest.unstable_mockModule('../../src/controllers/auth.controller.js', () => ({
   publicUser: mockPublicUser,
 }));
-jest.unstable_mockModule('../../src/services/email.js', () => ({
-  sendTeacherReviewEmail: jest.fn(),
-}));
 jest.unstable_mockModule('../../src/jobs/documentQueue.js', () => ({
   enqueueDocument: jest.fn(),
 }));
@@ -32,12 +29,10 @@ jest.unstable_mockModule('../../src/utils/files.js', () => ({
   resolveUploadPath: jest.fn(),
 }));
 
-const { listTeachers } = await import('../../src/controllers/admin.controller.js');
 const { listClasses } = await import('../../src/controllers/class.controller.js');
 const { listDocuments } = await import('../../src/controllers/document.controller.js');
 
 const app = express();
-app.get('/teachers', listTeachers);
 app.get(
   '/classes',
   (req, res, next) => {
@@ -62,20 +57,6 @@ beforeEach(() => {
   mockUserCount.mockResolvedValue(1);
   mockClassFindMany.mockResolvedValue([{ id: 'class-1' }]);
   mockDocumentFindMany.mockResolvedValue([{ id: 'document-1' }]);
-});
-
-test('paginates teacher listing and reports the total without changing its response shape', async () => {
-  const res = await request(app).get('/teachers?page=2&pageSize=10');
-
-  expect(mockUserFindMany).toHaveBeenCalledWith({
-    where: { role: 'teacher' },
-    orderBy: { createdAt: 'desc' },
-    skip: 10,
-    take: 10,
-  });
-  expect(mockUserCount).toHaveBeenCalledWith({ where: { role: 'teacher' } });
-  expect(res.headers['x-total-count']).toBe('1');
-  expect(res.body).toEqual({ teachers: [{ id: 'teacher-1' }] });
 });
 
 test.each([

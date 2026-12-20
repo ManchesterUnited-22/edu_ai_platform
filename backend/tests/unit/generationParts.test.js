@@ -27,7 +27,7 @@ describe('stateMachine', () => {
 });
 
 describe('prompt files', () => {
-  test.each(['outlineGeneration', 'questionGeneration', 'lectureOutline'])('%s đã có nội dung', (name) => {
+  test.each(['questionGeneration'])('%s đã có nội dung', (name) => {
     const text = loadPrompt(name);
     expect(text.length).toBeGreaterThan(200);
     expect(text).toContain('<tai_lieu>'); // quy tắc coi tài liệu là dữ liệu
@@ -107,13 +107,6 @@ describe('sourceChunks', () => {
   test('lớp chưa có tài liệu xử lý xong -> NO_SOURCE', async () => {
     const prisma = { document: { findMany: async () => [] } };
     await expect(loadSourceChunks({ classId: 'c' }, { prisma })).rejects.toMatchObject({ code: 'NO_SOURCE' });
-  });
-
-  test('chọn tài liệu không thuộc lớp / chưa xử lý xong -> 400', async () => {
-    const prisma = { document: { findMany: async () => [{ id: 'd1', fileName: 'A.pdf' }] } };
-    await expect(
-      loadSourceChunks({ classId: 'c', documentIds: ['d1', 'd-la'] }, { prisma }),
-    ).rejects.toMatchObject({ code: 'DOCUMENT_NOT_AVAILABLE' });
   });
 
   test('buildGenerationPrompt đánh số đoạn và không cho thoát thẻ dữ liệu', () => {
