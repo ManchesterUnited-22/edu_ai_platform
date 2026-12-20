@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { askSocratic } from '../../api/socratic.js';
 import { errorMessage } from '../../api/client.js';
+import CitationCard from '../../components/chat/CitationCard.jsx';
 import ClassPicker from '../../components/common/ClassPicker.jsx';
 
 const MAX_MESSAGES = 12; // khớp giới hạn của backend
@@ -14,19 +15,25 @@ export default function SocraticPage() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [related, setRelated] = useState([]);
   const [hint, setHint] = useState(null);
 
   const call = async (history) => {
     setBusy(true);
     setNotice('');
+    setRelated([]);
     try {
       const data = await askSocratic(classId, problem, history);
       if (data.refused) {
-        // Bị từ chối (an toàn / tiêm lệnh): hiện thông báo, không đưa vào lịch sử hội thoại
+        // Bị từ chối (an toàn / tiêm lệnh / ngoài tài liệu): hiện thông báo, không đưa vào lịch sử
         setNotice(data.reply);
+        setRelated(data.relatedTopics ?? []);
         return false;
       }
-      setMessages([...history, { role: 'tutor', content: data.reply }]);
+      setMessages([
+        ...history,
+        { role: 'tutor', content: data.reply, citations: data.citations ?? [] },
+      ]);
       setHint(data.hintLevel);
       return true;
     } catch (err) {
@@ -57,6 +64,7 @@ export default function SocraticPage() {
     setMessages([]);
     setProblem('');
     setNotice('');
+    setRelated([]);
     setHint(null);
   };
 
@@ -66,14 +74,14 @@ export default function SocraticPage() {
     <>
       <Link to="/student">← Quay lại</Link>
       <h2>Giải bài từng bước (Socratic)</h2>
-      <p>Gia sư sẽ gợi ý dần để em tự tìm ra đáp án, không đưa kết quả cuối.</p>
+      <p>Gia sư sẽ gợi ý dần dựa trên tài liệu môn học để em tự tìm ra đáp án, không đưa kết quả cuối.</p>
       <ClassPicker value={classId} onChange={setClassId} />
 
       {!started ? (
         <form className="card" onSubmit={start}>
           <textarea
             rows={4}
-            placeholder="Nhập đề bài (ví dụ: Giải phương trình 2x + 6 = 14)"
+            placeholder="Nhập đề bài (ví dụ: Tìm các khoảng đơn điệu của hàm số y = x³ − 3x)"
             value={problem}
             onChange={(e) => setProblem(e.target.value)}
             minLength={5}
@@ -91,6 +99,13 @@ export default function SocraticPage() {
               <div key={i} className={`bubble ${m.role}`}>
                 <small>{m.role === 'student' ? 'Em' : 'Gia sư'}</small>
                 <p>{m.content}</p>
+                {m.role === 'tutor' && m.citations?.length > 0 && (
+                  <div className="citations">
+                    {m.citations.map((c) => (
+                      <CitationCard key={c.chunkId} citation={c} />
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
             {busy && <p><em>Gia sư đang suy nghĩ...</em></p>}
@@ -114,7 +129,13 @@ export default function SocraticPage() {
           <button className="btn btn-light" onClick={reset}>Bài mới</button>
         </div>
       )}
+
       {notice && <p className="error">{notice}</p>}
+      {related.length > 0 && (
+        <ul>
+          {related.map((t) => <li key={t.id}>{t.name}</li>)}
+        </ul>
+      )}
     </>
   );
 }
