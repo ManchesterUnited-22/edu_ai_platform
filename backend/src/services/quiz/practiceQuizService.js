@@ -7,6 +7,7 @@ import { nextResetVN, startOfDayVN } from '../../utils/quota.js';
 import { filterGeneratedQuestions, requestRawQuestions } from '../generation/questionService.js';
 import { loadSourceChunks } from '../generation/sourceChunks.js';
 import { recordPracticeResult } from '../progress/masteryService.js';
+import { gradeAnswers } from './scoring.js';
 const clock = (deps) => (deps.now ?? (() => new Date()))();
 const dailyLimit = (deps) => deps.limit ?? env.PRACTICE_QUIZ_PER_DAY;
 

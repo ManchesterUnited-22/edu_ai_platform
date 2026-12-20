@@ -16,7 +16,7 @@ export async function indexDocument(documentId, deps = {}) {
 
   const doc = await prisma.document.findUnique({
     where: { id: documentId },
-    select: { id: true, classId: true },
+    select: { id: true, classId: true, scope: true, uploaderId: true },
   });
   const chunks = await prisma.chunk.findMany({
     where: { documentId },
@@ -27,8 +27,8 @@ export async function indexDocument(documentId, deps = {}) {
     throw new AppError('Tài liệu chưa có nội dung để lập chỉ mục', 409, 'NO_CHUNKS');
   }
 
-  const vectors = await embed(chunks.map((c) => c.text)); // bước dễ lỗi nhất làm trước
-  await store.deleteByDocument(documentId); // xóa vector cũ, không để sót chunk đã bị thay
+  const vectors = await embed(chunks.map((c) => c.text));
+  await store.deleteByDocument(documentId);
   await store.upsertChunks(
     chunks.map((c, i) => ({
       id: c.id,
@@ -38,6 +38,8 @@ export async function indexDocument(documentId, deps = {}) {
       documentId,
       chunkIndex: c.chunkIndex,
       pageNumber: c.pageNumber,
+      scope: doc.scope ?? 'standard',
+      ownerId: doc.scope === 'personal' ? (doc.uploaderId ?? '') : '',
     })),
   );
   return chunks.length;
@@ -54,52 +56,62 @@ export async function computeSyncDrift(deps = {}) {
   const store = deps.store ?? defaultStore;
 
   const vectors = await store.listAllVectorIds();
-  const published = await prisma.document.findMany({
-    where: { publishStatus: 'published' },
+  // Kho chuẩn published + tài liệu cá nhân đã ready đều phải có vector
+  const indexed = await prisma.document.findMany({
+    where: {
+      OR: [
+        { scope: 'standard', publishStatus: 'published' },
+        { scope: 'personal', processStatus: 'ready' },
+      ],
+    },
     select: { id: true, fileName: true, chunks: { select: { id: true } } },
   });
-  const publishedIds = new Set(published.map((d) => d.id));
+  const indexedIds = new Set(indexed.map((d) => d.id));
   const problems = [];
 
-  for (const doc of published) {
+  for (const doc of indexed) {
     const expected = new Set(doc.chunks.map((c) => c.id));
     const actual = new Set(vectors.get(doc.id) ?? []);
     const missing = [...expected].filter((id) => !actual.has(id)).length;
     const extra = [...actual].filter((id) => !expected.has(id)).length;
     if (missing || extra) {
-      problems.push({ type: 'published_mismatch', documentId: doc.id, fileName: doc.fileName, missing, extra });
+      problems.push({ type: 'index_mismatch', documentId: doc.id, fileName: doc.fileName, missing, extra });
     }
   }
   for (const [documentId, ids] of vectors) {
-    if (!publishedIds.has(documentId)) {
+    if (!indexedIds.has(documentId)) {
       problems.push({ type: 'orphan_vectors', documentId, count: ids.length });
     }
   }
-  return { publishedCount: published.length, problems };
+  return { indexedCount: indexed.length, problems };
 }
 
-/** Dựng lại vector DB theo Postgres: index lại mọi tài liệu published, xóa vector mồ côi. */
 export async function reindexAllPublished(deps = {}) {
   const prisma = deps.prisma ?? defaultPrisma;
   const store = deps.store ?? defaultStore;
 
-  const published = await prisma.document.findMany({
-    where: { publishStatus: 'published' },
+  const docs = await prisma.document.findMany({
+    where: {
+      OR: [
+        { scope: 'standard', publishStatus: 'published' },
+        { scope: 'personal', processStatus: 'ready' },
+      ],
+    },
     select: { id: true },
   });
-  const publishedIds = new Set(published.map((d) => d.id));
+  const keep = new Set(docs.map((d) => d.id));
 
   const vectors = await store.listAllVectorIds();
   let orphanDocs = 0;
   for (const documentId of vectors.keys()) {
-    if (!publishedIds.has(documentId)) {
+    if (!keep.has(documentId)) {
       await store.deleteByDocument(documentId);
       orphanDocs += 1;
     }
   }
 
   let reindexed = 0;
-  for (const doc of published) {
+  for (const doc of docs) {
     await indexDocument(doc.id, deps);
     reindexed += 1;
   }

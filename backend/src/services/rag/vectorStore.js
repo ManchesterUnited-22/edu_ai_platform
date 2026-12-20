@@ -1,9 +1,10 @@
-// ChromaDB: upsert/delete/query theo lớp, tài liệu
+// ChromaDB: upsert/delete/query theo classId + scope (standard | personal) + ownerId
 import { getChunkCollection } from '../../config/chroma.js';
 
 /**
  * @param {{id:string, embedding:number[], text:string,
- *          classId:string, documentId:string, chunkIndex:number, pageNumber?:number|null}[]} items
+ *          classId:string, documentId:string, chunkIndex:number,
+ *          pageNumber?:number|null, scope?:string, ownerId?:string|null}[]} items
  */
 export async function upsertChunks(items) {
   if (!items.length) return;
@@ -16,19 +17,19 @@ export async function upsertChunks(items) {
       classId: i.classId,
       documentId: i.documentId,
       chunkIndex: i.chunkIndex,
-      // Chroma không nhận null -> dùng 0 khi không có số trang
       pageNumber: i.pageNumber ?? 0,
+      scope: i.scope ?? 'standard',
+      // Chroma không nhận null
+      ownerId: i.ownerId ?? '',
     })),
   });
 }
 
-/** Xóa toàn bộ vector của một tài liệu (khi thu hồi / sửa / xóa). */
 export async function deleteByDocument(documentId) {
   const collection = await getChunkCollection();
   await collection.delete({ where: { documentId } });
 }
 
-/** Danh sách id vector hiện có của một tài liệu (dùng cho script kiểm tra đồng bộ). */
 export async function listIdsByDocument(documentId) {
   const collection = await getChunkCollection();
   const res = await collection.get({ where: { documentId }, include: [] });
@@ -36,17 +37,24 @@ export async function listIdsByDocument(documentId) {
 }
 
 /**
- * Tìm top-K đoạn gần nghĩa nhất, CHỈ trong đúng lớp.
- * Vector DB chỉ chứa tài liệu đã publish nên không cần lọc thêm trạng thái.
- * @returns {{id:string, text:string, score:number, documentId:string,
- *            chunkIndex:number, pageNumber:number|null}[]} score = cosine similarity (0..1)
+ * top-K trong kho chuẩn của môn + (nếu có studentId) tài liệu cá nhân của chính học sinh.
  */
-export async function queryChunks({ embedding, classId, topK }) {
+export async function queryChunks({ embedding, classId, studentId = null, topK }) {
   const collection = await getChunkCollection();
+
+  const where = studentId
+    ? {
+        $or: [
+          { $and: [{ classId }, { scope: 'standard' }] },
+          { $and: [{ classId }, { scope: 'personal' }, { ownerId: studentId }] },
+        ],
+      }
+    : { $and: [{ classId }, { scope: 'standard' }] };
+
   const res = await collection.query({
     queryEmbeddings: [embedding],
     nResults: topK,
-    where: { classId },
+    where,
     include: ['documents', 'metadatas', 'distances'],
   });
 
@@ -57,7 +65,7 @@ export async function queryChunks({ embedding, classId, topK }) {
     return {
       id,
       text: res.documents[0][i] ?? '',
-      score: Math.max(0, Math.min(1, 1 - distance)), // cosine distance -> similarity
+      score: Math.max(0, Math.min(1, 1 - distance)),
       documentId: meta.documentId,
       chunkIndex: meta.chunkIndex,
       pageNumber: meta.pageNumber ? meta.pageNumber : null,
@@ -65,11 +73,6 @@ export async function queryChunks({ embedding, classId, topK }) {
   });
 }
 
-/**
- * Toàn bộ vector đang có trong Chroma, gom theo tài liệu.
- * Dùng cho script kiểm tra/sửa đồng bộ giữa Postgres và vector DB.
- * @returns {Promise<Map<string, string[]>>} documentId -> danh sách id vector
- */
 export async function listAllVectorIds() {
   const collection = await getChunkCollection();
   const byDocument = new Map();

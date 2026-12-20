@@ -12,43 +12,51 @@ import { buildAnswerPrompt } from './promptBuilder.js';
 import { retrieve } from './retriever.js';
 import { checkTextSafety } from '../safety/contentSafety.js';
 import { relatedTopicsFrom } from './relatedTopics.js';
-const refusal = (reason, answer, topScore) => ({
+
+const refusal = (reason, answer, topScore, relatedTopics = []) => ({
   answer,
   citations: [],
   refused: true,
-  reason, // injection | unsafe | no_evidence | model_refused
+  reason,
   topScore,
+  relatedTopics,
 });
 
 /**
- * @param {{question:string, classId:string}} input
- * @param {object} deps chỉ để test: retrieve, generate, threshold, prisma, embedQuery, store
- * @returns {Promise<{answer:string, citations:object[], refused:boolean, reason:string|null, topScore:number|null}>}
+ * @param {{question:string, classId:string, studentId?:string|null}} input
  */
-export async function answerQuestion({ question, classId }, deps = {}) {
+export async function answerQuestion({ question, classId, studentId = null }, deps = {}) {
   if (detectPromptInjection(question).flagged) {
     return refusal('injection', INJECTION_MESSAGE, null);
   }
   const safety = checkTextSafety(question);
   if (!safety.safe) return refusal('unsafe', safety.message, null);
+
   const retrieveFn = deps.retrieve ?? retrieve;
   const generate = deps.generate ?? generateAnswer;
 
-  const hits = await retrieveFn({ question, classId }, deps);
+  const hits = await retrieveFn({ question, classId, studentId }, deps);
   const topScore = hits.length > 0 ? Math.round(hits[0].score * 10000) / 10000 : 0;
+  const related = relatedTopicsFrom(hits, 3);
 
-  // Ngưỡng tin cậy: không đủ căn cứ thì từ chối NGAY, không gọi mô hình ngôn ngữ
   if (!hasEnoughEvidence(topScore, deps.threshold)) {
-    return refusal('no_evidence', NO_DOC_MESSAGE, topScore);
+    return refusal('no_evidence', NO_DOC_MESSAGE, topScore, related);
   }
 
   const evidence = selectEvidence(hits, deps.threshold);
   const raw = await generate(buildAnswerPrompt(question, evidence));
 
   if (isRefusalAnswer(raw)) {
-    return refusal('model_refused', NO_DOC_MESSAGE, topScore);
+    return refusal('model_refused', NO_DOC_MESSAGE, topScore, related);
   }
 
   const { answer, citations } = applyCitations(raw, evidence);
-  return { answer, citations, refused: false, reason: null, topScore };
+  return {
+    answer,
+    citations,
+    refused: false,
+    reason: null,
+    topScore,
+    relatedTopics: related,
+  };
 }

@@ -1,11 +1,10 @@
-// Hỏi-đáp của học sinh: chạy pipeline RAG, lưu nhật ký và lịch sử
 import defaultPrisma from '../../config/db.js';
 import { answerQuestion } from './pipeline.js';
 
 export async function askQuestion({ studentId, classId, question }, deps = {}) {
   const prisma = deps.prisma ?? defaultPrisma;
 
-  const result = await answerQuestion({ question, classId }, deps);
+  const result = await answerQuestion({ question, classId, studentId }, deps);
 
   const log = await prisma.qaLog.create({
     data: {
@@ -27,10 +26,10 @@ export async function askQuestion({ studentId, classId, question }, deps = {}) {
     refused: result.refused,
     refusalReason: result.reason,
     topScore: result.topScore,
+    relatedTopics: result.relatedTopics ?? [],
   };
 }
 
-/** Học sinh xem lịch sử hỏi-đáp của chính mình. */
 export async function listHistory({ studentId, classId, limit = 50 }, deps = {}) {
   const prisma = deps.prisma ?? defaultPrisma;
   return prisma.qaLog.findMany({

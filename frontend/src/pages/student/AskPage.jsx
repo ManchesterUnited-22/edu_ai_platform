@@ -19,8 +19,13 @@ export default function AskPage() {
       .then((logs) =>
         setItems(
           [...logs].reverse().map((l) => ({
-            key: l.id, qaLogId: l.id, question: l.question, answer: l.answer,
-            citations: l.citations ?? [], refused: l.refused,
+            key: l.id,
+            qaLogId: l.id,
+            question: l.question,
+            answer: l.answer,
+            citations: l.citations ?? [],
+            refused: l.refused,
+            relatedTopics: [],
           })),
         ),
       )
@@ -36,11 +41,19 @@ export default function AskPage() {
       const r = await askQuestion(classId, q);
       setItems((list) => [
         ...list,
-        { key: r.qaLogId, qaLogId: r.qaLogId, question: q, answer: r.answer, citations: r.citations ?? [], refused: r.refused },
+        {
+          key: r.qaLogId,
+          qaLogId: r.qaLogId,
+          question: q,
+          answer: r.answer,
+          citations: r.citations ?? [],
+          refused: r.refused,
+          relatedTopics: r.relatedTopics ?? [],
+        },
       ]);
       setQuestion('');
     } catch (err) {
-      setError(errorMessage(err)); // ví dụ: đang làm bài kiểm tra (423) hoặc hỏi quá nhanh (429)
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -56,13 +69,15 @@ export default function AskPage() {
         <form className="row" onSubmit={send}>
           <input
             style={{ flex: 1 }}
-            placeholder="Hỏi về nội dung tài liệu của lớp..."
+            placeholder="Hỏi về nội dung tài liệu..."
             value={question}
             maxLength={1000}
             onChange={(e) => setQuestion(e.target.value)}
             required
           />
-          <button className="btn" disabled={busy || !classId || !question.trim()}>Hỏi</button>
+          <button className="btn" disabled={busy || !classId || !question.trim()}>
+            Hỏi
+          </button>
         </form>
         {error && <p className="error">{error}</p>}
       </div>

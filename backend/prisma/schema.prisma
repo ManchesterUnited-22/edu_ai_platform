@@ -232,3 +232,15 @@ model AiUsage {
 
   @@index([userId, kind, createdAt])
 }
+// ───────── OTP đặt lại mật khẩu ─────────
+model PasswordResetOtp {
+  id        String   @id @default(uuid())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}
