@@ -1,13 +1,11 @@
 import client from './client.js';
 import { useAuthStore } from '../store/authStore.js';
 
-export const login = (email, password, trustedDeviceToken) =>
-  client.post('/auth/login', { email, password, trustedDeviceToken }).then((response) => response.data);
+export const login = (email, password) =>
+  client.post('/auth/login', { email, password }).then((response) => response.data);
 
-export const register = (body) => client.post('/auth/register', body).then((response) => response.data);
-
-export const verifyEmailLogin = (challengeToken, code, rememberDevice = true) =>
-  client.post('/auth/login/verify-email', { challengeToken, code, rememberDevice }).then((response) => response.data);
+export const register = (body) =>
+  client.post('/auth/register', body).then((response) => response.data);
 
 export const changePassword = (currentPassword, newPassword) =>
   client.post('/auth/change-password', { currentPassword, newPassword }).then(({ data }) => {
@@ -17,3 +15,14 @@ export const changePassword = (currentPassword, newPassword) =>
 
 export const logoutAll = () =>
   client.post('/auth/logout-all').then(() => useAuthStore.getState().logout());
+
+export const forgotPassword = (email) =>
+  client.post('/auth/forgot-password', { email }).then((r) => r.data);
+
+export const verifyResetOtp = (email, code) =>
+  client.post('/auth/verify-reset-otp', { email, code }).then((r) => r.data);
+
+export const resetPassword = (resetToken, newPassword, confirmPassword) =>
+  client
+    .post('/auth/reset-password', { resetToken, newPassword, confirmPassword })
+    .then((r) => r.data);

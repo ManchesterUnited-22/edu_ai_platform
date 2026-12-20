@@ -23,3 +23,23 @@ export const changePasswordSchema = z
     message: 'Mật khẩu mới phải khác mật khẩu hiện tại',
     path: ['newPassword'],
   });
+
+export const forgotPasswordSchema = z.object({
+  email,
+});
+
+export const verifyResetOtpSchema = z.object({
+  email,
+  code: z.string().trim().regex(/^\d{6}$/, 'Mã OTP phải gồm 6 chữ số'),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    resetToken: z.string().min(20).max(128),
+    newPassword: password,
+    confirmPassword: z.string().min(1).max(128),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    message: 'Mật khẩu xác nhận không khớp',
+    path: ['confirmPassword'],
+  });

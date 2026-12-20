@@ -17,16 +17,22 @@ import LearningMapPage from '../pages/student/LearningMapPage.jsx';
 
 import { useAuthStore } from '../store/authStore.js';
 import ProtectedRoute from './ProtectedRoute.jsx';
-
+import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage.jsx';
 export default function AppRoutes() {
   const user = useAuthStore((s) => s.user);
   const { pathname } = useLocation();
 
-  if (pathname === '/' || pathname.startsWith('/register')) {
+    if (
+    pathname === '/' ||
+    pathname.startsWith('/register') ||
+    pathname.startsWith('/forgot-password')
+  ) {
     return (
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/register/:role" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="*" element={<Navigate to="/register" replace />} />
       </Routes>
     );

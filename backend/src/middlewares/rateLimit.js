@@ -61,3 +61,37 @@ export const changePasswordRateLimiter = rateLimit({
   handler: (req, res, next) =>
     next(new AppError('Bạn nhập sai mật khẩu quá nhiều lần, hãy thử lại sau 15 phút.', 429, 'RATE_LIMITED')),
 });
+/** Quên mật khẩu: tối đa 5 lần / giờ / (IP + email) */
+export const forgotPasswordRateLimiter = rateLimit({
+  windowMs: 60 * 60_000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: inTest,
+  keyGenerator: (req) => `${req.ip}|${emailOf(req)}`,
+  handler: (req, res, next) =>
+    next(
+      new AppError(
+        'Bạn yêu cầu OTP quá nhiều lần, hãy thử lại sau 1 giờ.',
+        429,
+        'RATE_LIMITED',
+      ),
+    ),
+});
+
+/** Verify OTP / reset password: tối đa 10 lần / 15 phút / IP */
+export const resetPasswordRateLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: inTest,
+  handler: (req, res, next) =>
+    next(
+      new AppError(
+        'Bạn thao tác quá nhiều lần, hãy thử lại sau 15 phút.',
+        429,
+        'RATE_LIMITED',
+      ),
+    ),
+});

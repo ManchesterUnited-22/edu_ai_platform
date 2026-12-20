@@ -243,4 +243,5 @@ model PasswordResetOtp {
   createdAt DateTime @default(now())
 
   @@index([email, createdAt])
+  @@index([email, expiresAt])
 }
