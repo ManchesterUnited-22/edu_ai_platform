@@ -19,7 +19,7 @@ async function loadChunksByTopic(prisma, classId, topicIds) {
       id: true,
       text: true,
       pageNumber: true,
-      document: { select: { topicId: true, fileName: true } },
+      document: { select: { id: true,topicId: true, fileName: true } },
     },
   });
 
@@ -61,9 +61,11 @@ export async function getRecommendations({ studentId, classId }, deps = {}) {
     const prerequisites = (prereqOf.get(topicId) ?? []).sort((a, b) => b.depth - a.depth);
     const order = topicId ? [...prerequisites.map((p) => p.id), topicId] : [];
 
-    const materials = order.flatMap((id) =>
+        const materials = order.flatMap((id) =>
       (chunksByTopic.get(id) ?? []).map((c) => ({
+        topicId: id,
         topic: nameById.get(id),
+        documentId: c.document.id,
         chunkId: c.id,
         fileName: c.document.fileName,
         pageNumber: c.pageNumber,
@@ -71,9 +73,12 @@ export async function getRecommendations({ studentId, classId }, deps = {}) {
       })),
     );
     return {
+      topicId: topicId ?? null,
       topic: weak.topic,
       accuracy: weak.accuracy,
-      reviewFirst: prerequisites.map((p) => ({ topic: nameById.get(p.id), depth: p.depth })),
+      correct: weak.correct,
+      total: weak.total,
+      reviewFirst: prerequisites.map((p) => ({ topicId: p.id, topic: nameById.get(p.id), depth: p.depth })),
       materials,
     };
   });

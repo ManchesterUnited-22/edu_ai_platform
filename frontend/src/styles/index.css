@@ -145,5 +145,38 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--primary);bo
 }
 .lp-hero-in{grid-template-columns:1fr;max-width:760px;text-align:center}
 .lp-actions{justify-content:center}
-.doc-split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+.bubble.tutor .answer p{margin:4px 0}
+.bubble.tutor .answer h4{margin:12px 0 4px;font-size:1em}
+.bubble.tutor .answer ul,.bubble.tutor .answer ol{margin:4px 0;padding-left:22px}
+.bubble.tutor .answer li{margin:2px 0}
+/* Tài liệu + chat */
+.doc-split{display:grid;gap:18px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.doc-split .doc-book,.doc-split .chat-fold{display:none}
+.doc-split.view-chat,.doc-split.view-doc{grid-template-columns:minmax(0,1fr)}
+.doc-split.view-chat .doc-pane{display:none}
+.doc-split.view-chat .doc-book{display:flex}
+.doc-split.view-chat .chat-pane{max-width:960px;width:100%;margin:0 auto}
+.doc-split.view-doc .chat-pane{display:none}
+.doc-split.view-doc .chat-fold{display:flex}
 @media(max-width:1100px){.doc-split{grid-template-columns:1fr}}
+
+.doc-book,.chat-fold{align-items:center;gap:12px;width:100%;padding:12px 18px;border:2px solid var(--line);border-left:8px solid var(--primary);border-radius:6px 12px 12px 6px;background:var(--surface);cursor:pointer;text-align:left;font:inherit}
+.doc-book-name{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Cao theo màn hình thay vì cố định 60-65vh */
+.doc-frame{height:calc(100vh - 230px);min-height:420px}
+.chat-pane .chat{max-height:calc(100vh - 340px);min-height:280px}
+.chat-pane .bubble{max-width:94%}
+
+/* Tủ sách */
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;margin-top:8px}
+.book{position:relative;display:flex;flex-direction:column;gap:6px}
+.book-open{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;min-height:150px;padding:16px 10px;border:2px solid var(--line);border-left:8px solid var(--primary);border-radius:6px 12px 12px 6px;background:var(--surface);cursor:pointer;text-align:center;font:inherit}
+.book-open:disabled{opacity:.6;cursor:default}
+.book-open:not(:disabled):hover{transform:translateY(-3px)}
+.book-icon{font-size:34px}
+.book-name{font-weight:600;font-size:.9em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word}
+.book-status{text-align:center;opacity:.75}
+.book-failed .book-open{border-left-color:#d33}
+.book-del{position:absolute;top:6px;right:8px;border:0;background:transparent;cursor:pointer;opacity:.45}
+.book-del:hover{opacity:1}

@@ -1,25 +1,29 @@
-// Gọi Gemini sinh nội dung (REST), có retry và timeout
+// Gọi Gemini sinh nội dung (REST), có retry, timeout và model dự phòng
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
+import logger from '../../utils/logger.js';
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
-const MAX_RETRIES = 3;
+const MAX_RETRIES = 4; // số lần thử với model chính
+const FALLBACK_RETRIES = 2; // số lần thử với model dự phòng
+const BASE_DELAY_MS = 1000;
 const TIMEOUT_MS = 60_000;
 
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// 1s, 2s, 4s... cộng thêm ngẫu nhiên 0-500ms để các request không dồn cùng lúc
+const backoff = (attempt) => BASE_DELAY_MS * 2 ** attempt + Math.floor(Math.random() * 500);
 
-/** Gửi một yêu cầu generateContent, tự thử lại khi lỗi tạm thời. Trả về JSON thô của Gemini. */
-async function requestGemini(body, deps = {}) {
-  if (!env.GEMINI_API_KEY) {
-    throw new AppError('Thiếu GEMINI_API_KEY trong .env', 500, 'GEMINI_NOT_CONFIGURED');
-  }
-  const sleep = deps.sleep ?? defaultSleep;
-
-  let lastError;
-  for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
+/**
+ * Gọi một model, thử lại khi lỗi tạm thời (429, 5xx, timeout, mất mạng).
+ * Trả về { data } nếu thành công, hoặc { error, retryable } nếu thất bại.
+ */
+async function callModel(model, body, retries, sleep) {
+  let lastError = 'unknown';
+  for (let attempt = 0; attempt < retries; attempt += 1) {
+    const isLast = attempt === retries - 1;
     let res;
     try {
-      res = await fetch(`${BASE_URL}/models/${env.GEMINI_MODEL}:generateContent`, {
+      res = await fetch(`${BASE_URL}/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
         body: JSON.stringify(body),
@@ -28,20 +32,48 @@ async function requestGemini(body, deps = {}) {
     } catch (error) {
       // timeout / mất mạng -> thử lại
       lastError = error.message;
-      await sleep(500 * 2 ** attempt);
+      if (!isLast) await sleep(backoff(attempt));
       continue;
     }
 
-    if (res.ok) return res.json();
+    if (res.ok) return { data: await res.json() };
 
     lastError = `${res.status} ${(await res.text()).slice(0, 300)}`;
-    if (res.status !== 429 && res.status < 500) break; // lỗi phía mình, thử lại cũng vô ích
-    await sleep(500 * 2 ** attempt);
+    if (res.status !== 429 && res.status < 500) {
+      return { error: lastError, retryable: false }; // lỗi phía mình, thử lại cũng vô ích
+    }
+    if (!isLast) await sleep(backoff(attempt));
+  }
+  return { error: lastError, retryable: true };
+}
+
+/** Gửi yêu cầu generateContent. Model chính quá tải thì chuyển sang model dự phòng. */
+async function requestGemini(body, deps = {}) {
+  if (!env.GEMINI_API_KEY) {
+    throw new AppError('Thiếu GEMINI_API_KEY trong .env', 500, 'GEMINI_NOT_CONFIGURED');
+  }
+  const sleep = deps.sleep ?? defaultSleep;
+
+  const models = [{ name: env.GEMINI_MODEL, retries: MAX_RETRIES }];
+  const fallback = env.GEMINI_FALLBACK_MODEL;
+  if (fallback && fallback !== env.GEMINI_MODEL) {
+    models.push({ name: fallback, retries: FALLBACK_RETRIES });
+  }
+
+  let lastError;
+  for (const { name, retries } of models) {
+    const result = await callModel(name, body, retries, sleep);
+    if (result.data) {
+      if (name !== env.GEMINI_MODEL) logger.warn({ model: name }, 'Gemini: đã dùng model dự phòng');
+      return result.data;
+    }
+    lastError = `[${name}] ${result.error}`;
+    if (!result.retryable) break; // lỗi 4xx: model khác cũng lỗi y hệt
+    logger.warn({ model: name, error: result.error }, 'Gemini: model quá tải hoặc lỗi tạm thời');
   }
 
   throw new AppError(`Gọi Gemini thất bại: ${lastError}`, 502, 'GENERATION_FAILED');
 }
-
 function extractText(data) {
   const candidate = data.candidates?.[0];
   const text = (candidate?.content?.parts ?? [])

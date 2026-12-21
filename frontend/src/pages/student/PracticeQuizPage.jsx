@@ -4,7 +4,7 @@ import { errorMessage } from '../../api/client.js';
 import ClassPicker from '../../components/common/ClassPicker.jsx';
 import QuestionCard from '../../components/quiz/QuestionCard.jsx';
 import QuizResult from '../../components/quiz/QuizResult.jsx';
-
+import { useSearchParams } from 'react-router-dom';
 export default function PracticeQuizPage() {
   const [classId, setClassId] = useState(null);
   const [list, setList] = useState(null);
@@ -13,6 +13,8 @@ export default function PracticeQuizPage() {
   const [answers, setAnswers] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+    const [searchParams, setSearchParams] = useSearchParams();
+  const topicId = searchParams.get('topicId') || undefined;
 
   const load = useCallback(async () => {
     if (!classId) return;
@@ -38,7 +40,10 @@ export default function PracticeQuizPage() {
   };
 
   const show = (data) => { setAnswers({}); setView(data); };
-  const create = () => run(async () => { show(await createPractice(classId, { count: Number(count) })); load(); });
+    const create = () => run(async () => {
+    show(await createPractice(classId, { count: Number(count), ...(topicId ? { topicId } : {}) }));
+    load();
+  });
   const open = (id) => run(async () => show(await getPractice(id)));
   const submit = () => run(async () => { setView(await submitPractice(view.practice.id, answers)); load(); });
 
@@ -65,6 +70,14 @@ export default function PracticeQuizPage() {
     <>
       <h2>Quiz từ tài liệu của môn</h2>
       <ClassPicker value={classId} onChange={setClassId} />
+            {topicId && (
+        <div className="card">
+          Đang luyện theo bài đã chọn.{' '}
+          <button type="button" className="btn btn-light" onClick={() => setSearchParams({})}>
+            Bỏ chọn, luyện tổng hợp
+          </button>
+        </div>
+      )}
       <div className="card">
         {list?.quota && <p>Hôm nay còn {list.quota.remaining}/{list.quota.limit} lượt tạo.</p>}
         <div className="row">

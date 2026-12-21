@@ -9,10 +9,18 @@ export default function StudentDashboard() {
       <h2>Tủ sách của em</h2>
       <SubjectShelf value={classId} onChange={setClassId} />
       {classId && (
-        <div className="row" style={{ marginTop: 16 }}>
-          <Link className="btn btn-light" to="/student/materials">Tài liệu</Link>
-          <Link className="btn btn-light" to="/student/socratic">Giải từng bước</Link>
-          <Link className="btn btn-light" to="/student/practice">Quiz</Link>
+                <div className="row" style={{ marginTop: 16, flexWrap: 'wrap', gap: 8 }}>
+          {[
+            ['/student/materials', 'Tài liệu'],
+            ['/student/ask', 'Hỏi đáp'],
+            ['/student/socratic', 'Giải từng bước'],
+            ['/student/practice', 'Quiz'],
+            ['/student/learning', 'Lộ trình học'],
+            ['/student/progress', 'Tiến độ'],
+            ['/student/review', 'Gợi ý ôn tập'],
+          ].map(([to, label]) => (
+            <Link key={to} className="btn btn-light" to={to}>{label}</Link>
+          ))}
         </div>
       )}
     </>

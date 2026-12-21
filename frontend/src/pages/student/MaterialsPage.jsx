@@ -24,6 +24,14 @@ export default function MaterialsPage() {
   const [highlightChunkId, setHighlightChunkId] = useState(null);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+    // Chế độ xem: split = tài liệu và chat song song, doc = phóng to tài liệu, chat = gấp tài liệu lại
+  const [view, setView] = useState(() => {
+    try { return localStorage.getItem('docView') || 'split'; } catch { return 'split'; }
+  });
+  const changeView = (v) => {
+    setView(v);
+    try { localStorage.setItem('docView', v); } catch { /* bỏ qua */ }
+  };
 
   const query = searchParams.get('q') || '';
   const deepDocId = searchParams.get('doc');
@@ -203,47 +211,40 @@ export default function MaterialsPage() {
             </p>
           </div>
         ) : (
-          <div className="document-list">
-            {visibleDocs.map((d) => (
-              <div className="document-card" key={d.id}>
-                <div className="document-info">
-                  <h3>{d.fileName}</h3>
-
-                  <div className="document-meta">
-                    {d.scope === 'personal'
-                      ? 'Tài liệu cá nhân'
-                      : 'Tài liệu môn học'}
-                  </div>
-                </div>
-
-                {d.scope === 'personal' && d.processStatus !== 'ready' && (
-                  <span className="tag">
-                    {d.processStatus === 'failed'
-                      ? 'Lỗi xử lý'
-                      : 'Đang xử lý...'}
-                  </span>
-                )}
-
-                <span className="row" style={{ gap: 8 }}>
+                    <div className="shelf">
+            {visibleDocs.map((d) => {
+              const ready = d.processStatus === 'ready';
+              const failed = d.processStatus === 'failed';
+              return (
+                <div className={`book${failed ? ' book-failed' : ''}`} key={d.id}>
                   <button
-                    className="btn"
+                    type="button"
+                    className="book-open"
                     onClick={() => openDoc(d)}
-                    disabled={d.processStatus !== 'ready'}
+                    disabled={!ready}
+                    title={`${d.fileName} · ${d.scope === 'personal' ? 'Tài liệu cá nhân' : 'Tài liệu môn học'}`}
                   >
-                    Mở tài liệu
+                    <span className="book-icon">{failed ? '⚠️' : ready ? '📖' : '⏳'}</span>
+                    <span className="book-name">{d.fileName}</span>
                   </button>
-
+                  {/* Tài liệu ổn thì không hiện gì thêm, chỉ báo khi đang xử lý hoặc lỗi */}
+                  {!ready && (
+                    <small className="book-status">{failed ? 'Lỗi xử lý' : 'Đang xử lý...'}</small>
+                  )}
                   {d.scope === 'personal' && (
                     <button
-                      className="btn btn-light"
+                      type="button"
+                      className="book-del"
+                      title="Xóa tài liệu"
+                      aria-label={`Xóa ${d.fileName}`}
                       onClick={() => onDelete(d)}
                     >
-                      Xóa
+                      ✕
                     </button>
                   )}
-                </span>
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -256,9 +257,27 @@ export default function MaterialsPage() {
             </button>
           </div>
 
-          <div className="doc-split">
-            <DocumentViewer doc={open.document} />
-            <DocumentChat key={open.document.id} classId={classId} documentId={open.document.id} />
+                    <div className={`doc-split view-${view}`}>
+            <div className="doc-pane">
+              <DocumentViewer doc={open.document} view={view} onViewChange={changeView} />
+            </div>
+
+            {/* Tài liệu gấp lại: còn quyển sách mang tên tài liệu */}
+            <button type="button" className="doc-book" onClick={() => changeView('split')}>
+              <span style={{ fontSize: 26 }}>📖</span>
+              <span className="doc-book-name">{open.document.fileName}</span>
+              <small>Bấm để mở tài liệu</small>
+            </button>
+
+            <div className="chat-pane">
+              <DocumentChat key={open.document.id} classId={open.document.classId??classId} documentId={open.document.id} />
+            </div>
+
+            {/* Chat thu lại khi phóng to tài liệu */}
+            <button type="button" className="chat-fold" onClick={() => changeView('split')}>
+              <span style={{ fontSize: 22 }}>💬</span>
+              <span>Hỏi đáp về tài liệu</span>
+            </button>
           </div>
         </div>
       )}

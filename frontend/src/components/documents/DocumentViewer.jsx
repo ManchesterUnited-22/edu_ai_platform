@@ -15,7 +15,7 @@ async function readError(error) {
   return error.response?.data?.error?.message ?? 'Không mở được tài liệu';
 }
 
-export default function DocumentViewer({ doc }) {
+export default function DocumentViewer({ doc, view = 'split', onViewChange }) {
   const [url, setUrl] = useState(null);
   const [html, setHtml] = useState(null);
   const [error, setError] = useState('');
@@ -51,9 +51,25 @@ export default function DocumentViewer({ doc }) {
   const isImage = doc.mimeType.startsWith('image/');
   return (
     <div className="doc-wrap">
-      <div className="doc-bar">
+            <div className="doc-bar">
         <small>Đang xem tài liệu</small>
-        {url && <a className="doc-download" href={url} download={doc.fileName}>Tải file về máy</a>}
+        <span className="row" style={{ gap: 8, alignItems: 'center' }}>
+          {onViewChange && (
+            <>
+              <button
+                type="button"
+                className="btn btn-light"
+                onClick={() => onViewChange(view === 'doc' ? 'split' : 'doc')}
+              >
+                {view === 'doc' ? '⤡ Thu nhỏ' : '⤢ Phóng to'}
+              </button>
+              <button type="button" className="btn btn-light" onClick={() => onViewChange('chat')}>
+                📕 Gấp lại
+              </button>
+            </>
+          )}
+          {url && <a className="doc-download" href={url} download={doc.fileName}>Tải file về máy</a>}
+        </span>
       </div>
       {isImage && <img className="doc-image" src={url} alt={doc.fileName} />}
       {doc.mimeType === DOCX && (

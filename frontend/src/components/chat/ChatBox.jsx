@@ -23,23 +23,89 @@ function RelatedTopics({ topics }) {
 const jumpTo = (id) =>
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-/** Câu trả lời: [n] là nút bấm, nhảy tới đúng nguồn bên dưới. */
-function AnswerText({ text, itemKey }) {
-  const parts = formatMath(text).split(/(\[\d+\])/g);
+/** Trong một dòng: **đậm**, *nghiêng*, và [n] là nút bấm nhảy tới đúng nguồn. */
+function Inline({ text, itemKey }) {
+  const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[\d+\])/g);
+  return tokens.map((tok, i) => {
+    if (!tok) return null;
+    const cite = /^\[(\d+)\]$/.exec(tok);
+    if (cite) {
+      const anchor = `cite-${itemKey}-${cite[1]}`;
+      return (
+        // eslint-disable-next-line react/no-array-index-key
+        <button key={i} type="button" className="cite-ref" onClick={() => jumpTo(anchor)}>
+          {tok}
+        </button>
+      );
+    }
+    if (/^\*\*[^*]+\*\*$/.test(tok)) {
+      // eslint-disable-next-line react/no-array-index-key
+      return <strong key={i}><Inline text={tok.slice(2, -2)} itemKey={itemKey} /></strong>;
+    }
+    if (/^\*[^*\s][^*]*\*$/.test(tok)) {
+      // eslint-disable-next-line react/no-array-index-key
+      return <em key={i}>{tok.slice(1, -1)}</em>;
+    }
+    return tok;
+  });
+}
+
+/** Tách văn bản markdown đơn giản thành các khối: tiêu đề, danh sách, đoạn văn. */
+function parseBlocks(text) {
+  const blocks = [];
+  let list = null;
+  for (const raw of String(text ?? '').split('\n')) {
+    const line = raw.trim();
+    if (!line) {
+      list = null;
+      continue;
+    }
+    const heading = /^#{1,6}\s+(.*)$/.exec(line);
+    if (heading) {
+      list = null;
+      blocks.push({ type: 'heading', text: heading[1] });
+      continue;
+    }
+    const item = /^([*\-•]|\d+[.)])\s+(.*)$/.exec(line);
+    if (item) {
+      const ordered = /^\d/.test(item[1]);
+      if (!list || list.ordered !== ordered) {
+        list = { type: 'list', ordered, items: [] };
+        blocks.push(list);
+      }
+      list.items.push(item[2]);
+      continue;
+    }
+    list = null;
+    blocks.push({ type: 'p', text: line });
+  }
+  return blocks;
+}
+
+/** Câu trả lời: hiển thị markdown cơ bản, [n] là nút bấm nhảy tới đúng nguồn bên dưới. */
+export function AnswerText({ text, itemKey }) {
+  const blocks = parseBlocks(formatMath(text));
   return (
-    <p>
-      {parts.map((part, i) => {
-        const m = /^\[(\d+)\]$/.exec(part);
-        if (!m) return part;
-        const anchor = `cite-${itemKey}-${m[1]}`;
-        return (
-          // eslint-disable-next-line react/no-array-index-key
-          <button key={i} type="button" className="cite-ref" onClick={() => jumpTo(anchor)}>
-            {part}
-          </button>
-        );
+    <div className="answer">
+      {blocks.map((b, i) => {
+        /* eslint-disable react/no-array-index-key */
+        if (b.type === 'heading') {
+          return <h4 key={i}><Inline text={b.text} itemKey={itemKey} /></h4>;
+        }
+        if (b.type === 'list') {
+          const Tag = b.ordered ? 'ol' : 'ul';
+          return (
+            <Tag key={i}>
+              {b.items.map((t, j) => (
+                <li key={j}><Inline text={t} itemKey={itemKey} /></li>
+              ))}
+            </Tag>
+          );
+        }
+        return <p key={i}><Inline text={b.text} itemKey={itemKey} /></p>;
+        /* eslint-enable react/no-array-index-key */
       })}
-    </p>
+    </div>
   );
 }
 

@@ -6,7 +6,7 @@ import RegisterPage from '../pages/auth/RegisterPage.jsx';
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage.jsx';
 import LandingPage from '../pages/LandingPage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
-
+import LearningMapPage from '../pages/student/LearningMapPage.jsx';
 import AskPage from '../pages/student/AskPage.jsx';
 
 import MaterialsPage from '../pages/student/MaterialsPage.jsx';
@@ -55,7 +55,7 @@ export default function AppRoutes() {
               <Route path="/student/practice" element={<PracticeQuizPage />} />
               <Route path="/student/progress" element={<MyProgressPage />} />
               <Route path="/student/review" element={<ReviewSuggestionsPage />} />
-              
+                            <Route path="/student/learning" element={<LearningMapPage />} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

@@ -21,6 +21,7 @@ const NAV = [
     title: 'Theo dõi',
     items: [
       ['/student/progress', 'Tiến độ', 'chart'],
+      ['/student/learning', 'Lộ trình học', 'topics'],
       ['/student/review', 'Gợi ý ôn tập', 'bulb'],
     ],
   },

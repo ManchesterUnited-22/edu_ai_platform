@@ -5,6 +5,7 @@ import { errorMessage } from '../../api/client.js';
 import CitationCard from '../../components/chat/CitationCard.jsx';
 import ClassPicker from '../../components/common/ClassPicker.jsx';
 import TopicPicker from '../../components/common/TopicPicker.jsx';
+import { AnswerText } from '../../components/chat/ChatBox.jsx';
 const MAX_MESSAGES = 12; // khớp giới hạn của backend
 
 export default function SocraticPage() {
@@ -99,11 +100,13 @@ export default function SocraticPage() {
             {messages.map((m, i) => (
               <div key={i} className={`bubble ${m.role}`}>
                 <small>{m.role === 'student' ? 'Em' : 'Gia sư'}</small>
-                <p>{m.content}</p>
+                {m.role === 'tutor'
+                  ? <AnswerText text={m.content} itemKey={`s${i}`} />
+                  : <p>{m.content}</p>}
                 {m.role === 'tutor' && m.citations?.length > 0 && (
                   <div className="citations">
                     {m.citations.map((c) => (
-                      <CitationCard key={c.chunkId} citation={c} />
+                                            <CitationCard key={c.chunkId} citation={c} anchorId={`cite-s${i}-${c.index}`} />
                     ))}
                   </div>
                 )}
