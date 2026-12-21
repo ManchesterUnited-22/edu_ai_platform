@@ -60,24 +60,25 @@ const refused = (reason, reply, extra = {}) => ({
   ...extra,
 });
 
-export async function socraticStep({ problem, messages = [], classId }, deps = {}) {
+export async function socraticStep({ problem, messages = [], classId, topicId = null }, deps = {}) {
   const last = messages.at(-1);
   if (last && last.role !== 'student') {
     throw new AppError('Tin nhắn cuối phải là của học sinh', 400, 'VALIDATION_ERROR');
   }
-
-  // Kiểm tra đề bài và MỌI lời học sinh, vì client gửi lại toàn bộ lịch sử
-  const studentText = [problem, ...messages.filter((m) => m.role === 'student').map((m) => m.content)];
-  if (studentText.some((t) => detectPromptInjection(t).flagged)) {
+  const allText = [problem, ...messages.map((m) => m.content)];
+  if (allText.some((t) => detectPromptInjection(t).flagged)) {
     return refused('injection', INJECTION_MESSAGE);
   }
+
+  // Kiểm tra đề bài và MỌI lời học sinh, vì client gửi lại toàn bộ lịch
+  const studentText = [problem, ...messages.filter((m) => m.role === 'student').map((m) => m.content)];
   const unsafe = studentText.map((t) => checkTextSafety(t)).find((s) => !s.safe);
   if (unsafe) return refused('unsafe', unsafe.message);
 
   // Căn cứ tài liệu: truy xuất theo ĐỀ BÀI (ổn định qua các lượt, không bị lệch bởi câu "em không biết")
   const retrieve = deps.retrieve ?? defaultRetrieve;
   const threshold = deps.threshold ?? env.SOCRATIC_THRESHOLD;
-  const hits = await retrieve({ question: problem, classId }, deps);
+  const hits = await retrieve({ question: problem, classId, topicId }, deps);
   const topScore = hits.length > 0 ? Math.round(hits[0].score * 10000) / 10000 : 0;
 
   if (!hasEnoughEvidence(topScore, threshold)) {

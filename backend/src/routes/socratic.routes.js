@@ -15,6 +15,7 @@ router.post(
   authenticate,
   requireClassMember,
   qaRateLimiter,
+  validate(socraticSchema),
   socraticDailyQuota,
   validate(socraticSchema),
   solveStep,

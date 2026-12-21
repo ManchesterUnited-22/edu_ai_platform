@@ -4,7 +4,7 @@ import { askSocratic } from '../../api/socratic.js';
 import { errorMessage } from '../../api/client.js';
 import CitationCard from '../../components/chat/CitationCard.jsx';
 import ClassPicker from '../../components/common/ClassPicker.jsx';
-
+import TopicPicker from '../../components/common/TopicPicker.jsx';
 const MAX_MESSAGES = 12; // khớp giới hạn của backend
 
 export default function SocraticPage() {
@@ -17,13 +17,14 @@ export default function SocraticPage() {
   const [notice, setNotice] = useState('');
   const [related, setRelated] = useState([]);
   const [hint, setHint] = useState(null);
-
+  const [topicId, setTopicId] = useState('');
+  
   const call = async (history) => {
     setBusy(true);
     setNotice('');
     setRelated([]);
     try {
-      const data = await askSocratic(classId, problem, history);
+      const data = await askSocratic(classId, problem, history, topicId || underfined);
       if (data.refused) {
         // Bị từ chối (an toàn / tiêm lệnh / ngoài tài liệu): hiện thông báo, không đưa vào lịch sử
         setNotice(data.reply);
@@ -76,7 +77,7 @@ export default function SocraticPage() {
       <h2>Giải bài từng bước (Socratic)</h2>
       <p>Gia sư sẽ gợi ý dần dựa trên tài liệu môn học để em tự tìm ra đáp án, không đưa kết quả cuối.</p>
       <ClassPicker value={classId} onChange={setClassId} />
-
+      <TopicPicker classId={classId} value={topicId} onChange={setTopicId} />
       {!started ? (
         <form className="card" onSubmit={start}>
           <textarea

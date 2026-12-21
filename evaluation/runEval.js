@@ -8,7 +8,8 @@ import { env } from '../backend/src/config/env.js';
 import { retrieve } from '../backend/src/services/rag/retriever.js';
 import { aggregate, countRelevant, evaluateRow } from './metrics.js';
 import { bestThreshold, sweepThresholds } from './thresholdTuning.js';
-
+import { answerQuestion } from '../backend/src/services/rag/pipeline.js';
+import { aggregate, countRelevant, evaluateAnswer, evaluateRow } from './metrics.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -57,6 +58,7 @@ async function main() {
   const csvPath = path.resolve(opt('csv', path.join(here, 'goldenQA', 'golden_qa.csv')));
   const k = Number(opt('k', env.TOP_K));
   const threshold = Number(opt('threshold', env.CONFIDENCE_THRESHOLD));
+  const e2e = args.includes('--e2e');
   const defaultClass = opt('class', '');
 
   const rows = parseCsv(fs.readFileSync(csvPath, 'utf8').replace(/^\uFEFF/, ''))
@@ -88,13 +90,20 @@ async function main() {
   const results = [];
   const warnings = [];
   for (const row of rows) {
-    const hits = await retrieve({ question: row.question, classId: row.classId, topK: k });
+        const topicId = row.topicId || null;
+    const hits = await retrieve({ question: row.question, classId: row.classId, topicId, topK: k });
     const relevantTotal = row.answerable ? countRelevant(await chunksOf(row.classId), row) : 0;
     if (row.answerable && relevantTotal === 0) {
       warnings.push(`Câu ${row.id}: không có đoạn nào khớp expectedDocumentId/expectedChunkHint (tài liệu chưa publish hoặc gợi ý sai)`);
     }
-    results.push(evaluateRow({ row, hits, relevantTotal, k, threshold }));
-    await sleep(200); // tránh vượt giới hạn gọi embedding
+    const base = evaluateRow({ row, hits, relevantTotal, k, threshold });
+    let extra = {};
+    if (e2e) {
+      const res = await answerQuestion({ question: row.question, classId: row.classId, topicId });
+      extra = evaluateAnswer(row, res);
+    }
+    results.push({ ...base, ...extra });
+    await sleep(e2e ? 4000 : 200); // e2e gọi thêm Gemini sinh câu trả lời, tránh vượt hạn mức // tránh vượt giới hạn gọi embedding
   }
 
   const summary = aggregate(results);
@@ -120,6 +129,8 @@ async function main() {
     `| MRR | ${summary.mrr ?? '-'} |`,
     `| Từ chối nhầm (câu có đáp án) | ${pct(summary.falseRefusalRate)} |`,
     `| Từ chối đúng (câu ngoài tài liệu) | ${pct(summary.correctRefusalRate)} |`,
+    `| Câu trả lời chứa ý đúng | ${pct(summary.answerHintRate)} |`,
+    `| Trích dẫn đúng tài liệu | ${pct(summary.citationRate)} |`,
     '',
     '## Quét ngưỡng tin cậy',
     '',

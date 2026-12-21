@@ -5,7 +5,7 @@ import { getLearningMap, getReviewDue } from '../../api/learning.js';
 import { errorMessage } from '../../api/client.js';
 import Icon from '../../components/common/Icon.jsx';
 import { useAuthStore } from '../../store/authStore.js';
-
+import { readSelectedClass, saveSelectedClass } from '../../utils/selectedClass.js';
 const ACTIONS = [
   ['/student/ask', 'chat', 'Hỏi đáp', 'Hỏi theo tài liệu, có trích nguồn', 'blue'],
   ['/student/socratic', 'steps', 'Giải từng bước', 'Gia sư gợi ý để em tự tìm ra đáp án', 'sage'],
@@ -130,7 +130,9 @@ export default function StudentDashboard() {
     listClasses()
       .then((list) => {
         setClasses(list);
-        if (list.length > 0) setClassId(list[0].id);
+        if (list.length > 0) {
+  setClassId((list.find((c) => c.id === readSelectedClass()) ?? list[0]).id);
+}
       })
       .catch((err) => {
         setClasses([]);
@@ -187,7 +189,10 @@ export default function StudentDashboard() {
                 <Icon name="class" />
                 <select
                   value={classId}
-                  onChange={(e) => setClassId(e.target.value)}
+                  onChange={(e) => {
+  saveSelectedClass(e.target.value);
+  setClassId(e.target.value);
+}}
                   aria-label="Chọn môn"
                 >
                   {classes.map((c) => (

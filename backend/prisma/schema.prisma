@@ -61,7 +61,7 @@ model Class {
 
   topics          Topic[]
   
-  documents       Document[]
+  documents       Document[] 
   practiceQuizzes PracticeQuiz[]
   qaLogs          QaLog[]
 

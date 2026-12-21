@@ -89,7 +89,11 @@ export async function createPracticeQuiz({ user, classId, count = 5, topicId }, 
   });
   if (!topic) throw new AppError('Không tìm thấy bài học', 404, 'TOPIC_NOT_FOUND');
   const nameById = new Map([topic, ...topic.children].map((t) => [t.id, t.name]));
-
+    // Dọn bản ghi tạm bị bỏ dở (server tắt giữa chừng) để không tốn lượt oan của học sinh
+  const cutoff = new Date(now.getTime() - 10 * 60_000);
+  await prisma.$executeRaw`DELETE FROM "PracticeQuiz"
+    WHERE "studentId" = ${user.id} AND "submittedAt" IS NULL
+      AND "questions" = '[]'::jsonb AND "createdAt" < ${cutoff}`;
   if ((await usedToday(prisma, user.id, now)) >= limit) throw limitReached(limit);
 
   // Lấy chỗ TRƯỚC khi gọi AI (tốn tiền): nhiều yêu cầu song song cũng không vượt được hạn mức

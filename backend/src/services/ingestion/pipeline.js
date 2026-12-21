@@ -8,6 +8,7 @@ import { extractImage } from './ocr.js';
 import { extractPdf } from './extractPdf.js';
 import { normalizePages } from './normalizer.js';
 import { checkTextSafety } from '../safety/contentSafety.js'; 
+import { detectPromptInjection } from '../safety/promptInjection.js';
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 export const SUPPORTED_MIME_TYPES = Object.freeze({
@@ -41,12 +42,21 @@ export async function processDocument(documentId, deps = {}) {
 
   try {
     const rawPages = await extract(doc.mimeType, resolveUploadPath(doc.filePath));
-    const pages = normalizePages(rawPages);
-    const safety = checkTextSafety(pages.map((p) => p.text).join('\n'), { skip: ['self_harm'] });
+        const pages = normalizePages(rawPages);
+    const fullText = pages.map((p) => p.text).join('\n');
+
+    const safety = checkTextSafety(fullText, { skip: ['self_harm'] });
     if (!safety.safe) {
       throw new Error(`Tài liệu bị chặn vì có nội dung không phù hợp (${safety.categories.join(', ')})`);
     }
+    // Tài liệu cá nhân là dữ liệu không tin cậy: chặn đoạn giả làm chỉ dẫn cho AI
+    if (detectPromptInjection(fullText).flagged) {
+      throw new Error(
+        'Tài liệu chứa đoạn giống chỉ dẫn điều khiển AI nên bị chặn. Hãy xóa đoạn đó rồi tải lại.',
+      );
+    }
     const chunks = chunkPages(pages);
+    
 
     if (chunks.length === 0) {
       throw new Error(

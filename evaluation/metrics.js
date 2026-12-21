@@ -60,5 +60,24 @@ export function aggregate(results) {
     mrr: avg(answerable.map((r) => r.reciprocalRank)),
     falseRefusalRate: avg(answerable.map((r) => (r.answered ? 0 : 1))), // câu có đáp án mà vẫn từ chối
     correctRefusalRate: avg(unanswerable.map((r) => (r.correctRefusal ? 1 : 0))),
+    answerHintRate: avg(answerable.filter((r) => 'answerHasHint' in r).map((r) => (r.answerHasHint ? 1 : 0))),
+    citationRate: avg(answerable.filter((r) => 'citedExpectedDoc' in r).map((r) => (r.citedExpectedDoc ? 1 : 0))),
+  };
+}
+/** Đánh giá câu trả lời cuối (chạy với --e2e). `res` là kết quả của answerQuestion. */
+export function evaluateAnswer(row, res) {
+  if (!row.answerable) return { e2eRefused: res.refused };
+  const hint = norm(row.expectedChunkHint);
+  return {
+    e2eRefused: res.refused,
+    answerHasHint: !res.refused && (!hint || norm(res.answer).includes(hint)),
+    citedExpectedDoc:
+      !res.refused &&
+      res.citations.some((c) =>
+        isRelevant(
+          { documentId: c.documentId, fileName: c.fileName, text: c.excerpt },
+          { ...row, expectedChunkHint: '' }, // chỉ so tài liệu, excerpt bị cắt nên không so gợi ý
+        ),
+      ),
   };
 }

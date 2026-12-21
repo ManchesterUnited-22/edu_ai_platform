@@ -7,9 +7,14 @@ export function hasEnoughEvidence(topScore, threshold = env.CONFIDENCE_THRESHOLD
   return typeof topScore === 'number' && topScore >= threshold;
 }
 
-/** Chỉ giữ các đoạn đạt ngưỡng làm căn cứ đưa cho mô hình (đã sắp theo điểm giảm dần). */
-export function selectEvidence(hits, threshold = env.CONFIDENCE_THRESHOLD) {
-  return hits.filter((hit) => hasEnoughEvidence(hit.score, threshold));
+export function selectEvidence(
+  hits,
+  threshold = env.CONFIDENCE_THRESHOLD,
+  { relax = 0, margin = Infinity, max = Infinity } = {},
+) {
+  const top = hits[0]?.score ?? 0;
+  const floor = Math.max(threshold - relax, top - margin);
+  return hits.filter((hit) => hit.score >= floor).slice(0, max);
 }
 
 /** Mô hình tự từ chối vì thấy tài liệu không đủ để trả lời. */

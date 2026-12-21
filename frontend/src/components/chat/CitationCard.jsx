@@ -9,7 +9,7 @@ export default function CitationCard({ citation }) {
   if (citation.pageNumber != null) params.set('page', String(citation.pageNumber));
 
   return (
-    <blockquote>
+    <blockquote id ={anchorId}>
       <small>
         [{citation.index}] {citation.fileName}
         {citation.pageNumber ? ` · trang ${citation.pageNumber}` : ''}

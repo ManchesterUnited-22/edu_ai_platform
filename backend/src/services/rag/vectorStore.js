@@ -21,8 +21,20 @@ export async function upsertChunks(items) {
       scope: i.scope ?? 'standard',
       // Chroma không nhận null
       ownerId: i.ownerId ?? '',
+      topicId: i.topicId ?? '',
     })),
   });
+}
+
+/** Chroma yêu cầu $and/$or có ít nhất 2 phần tử, nên dựng điều kiện thủ công. */
+function buildWhere({ classId, studentId, topicId }) {
+  const standard = {
+    $and: [{ classId }, { scope: 'standard' }, ...(topicId ? [{ topicId }] : [])],
+  };
+  if (!studentId) return standard;
+  // Tài liệu cá nhân của chính học sinh luôn được tìm, bất kể đang lọc theo bài nào
+  const personal = { $and: [{ classId }, { scope: 'personal' }, { ownerId: studentId }] };
+  return { $or: [standard, personal] };
 }
 
 export async function deleteByDocument(documentId) {
@@ -39,22 +51,12 @@ export async function listIdsByDocument(documentId) {
 /**
  * top-K trong kho chuẩn của môn + (nếu có studentId) tài liệu cá nhân của chính học sinh.
  */
-export async function queryChunks({ embedding, classId, studentId = null, topK }) {
+export async function queryChunks({ embedding, classId, studentId = null, topicId = null, topK }) {
   const collection = await getChunkCollection();
-
-  const where = studentId
-    ? {
-        $or: [
-          { $and: [{ classId }, { scope: 'standard' }] },
-          { $and: [{ classId }, { scope: 'personal' }, { ownerId: studentId }] },
-        ],
-      }
-    : { $and: [{ classId }, { scope: 'standard' }] };
-
   const res = await collection.query({
     queryEmbeddings: [embedding],
     nResults: topK,
-    where,
+    where: buildWhere({ classId, studentId, topicId }),
     include: ['documents', 'metadatas', 'distances'],
   });
 

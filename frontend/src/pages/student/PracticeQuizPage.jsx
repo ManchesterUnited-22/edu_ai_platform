@@ -147,6 +147,9 @@ export default function PracticeQuizPage() {
     const done = Object.keys(answers).length;
     return (
       <>
+      <button type="button" className="btn btn-light" onClick={() => setView(null)}>
+          ← Danh sách bài
+        </button>
         <h2>Luyện tập{view.practice.topic ? `: ${view.practice.topic}` : ''}</h2>
         {view.questions.map((q, i) => (
           <QuestionCard key={q.id} index={i} question={q} selected={answers[q.id]} onSelect={select} />

@@ -26,6 +26,14 @@ export const env = {
   CHUNK_OVERLAP: Number(process.env.CHUNK_OVERLAP ?? 100),
   TOP_K: Number(process.env.TOP_K ?? 5),
   CONFIDENCE_THRESHOLD: Number(process.env.CONFIDENCE_THRESHOLD ?? 0.65),
+    // Chọn đoạn đưa vào prompt: hạ ngưỡng thêm EVIDENCE_RELAX so với ngưỡng từ chối,
+  // nhưng bỏ đoạn thấp hơn đoạn tốt nhất quá EVIDENCE_MARGIN, tối đa MAX_EVIDENCE đoạn
+  EVIDENCE_RELAX: Number(process.env.EVIDENCE_RELAX ?? 0.08),
+  EVIDENCE_MARGIN: Number(process.env.EVIDENCE_MARGIN ?? 0.2),
+  MAX_EVIDENCE: Number(process.env.MAX_EVIDENCE ?? 4),
+  // Câu hỏi nối tiếp: số lượt và khoảng thời gian (phút) được xem là "cùng cuộc trò chuyện"
+  QA_HISTORY_TURNS: Number(process.env.QA_HISTORY_TURNS ?? 2),
+  QA_HISTORY_WINDOW_MIN: Number(process.env.QA_HISTORY_WINDOW_MIN ?? 30),
   SOCRATIC_THRESHOLD: Number(process.env.SOCRATIC_THRESHOLD ?? 0.5),
   DATABASE_URL: process.env.DATABASE_URL ?? '',
   CHROMA_URL: process.env.CHROMA_URL ?? 'http://localhost:8001',

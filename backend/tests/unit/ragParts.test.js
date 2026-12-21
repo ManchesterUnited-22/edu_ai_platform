@@ -28,6 +28,14 @@ describe('confidence', () => {
     expect(isRefusalAnswer('hiện chưa có tài liệu về nội dung này')).toBe(true);
     expect(isRefusalAnswer('Quang hợp là quá trình... [1]')).toBe(false);
   });
+    test('selectEvidence nới ngưỡng và giới hạn số đoạn', () => {
+    const hits = [{ id: 'a', score: 0.9 }, { id: 'b', score: 0.62 }, { id: 'c', score: 0.5 }];
+    // relax 0.08 -> sàn 0.57 nhưng margin 0.2 -> sàn 0.7: chỉ 'a'
+    expect(selectEvidence(hits, 0.65, { relax: 0.08, margin: 0.2 }).map((h) => h.id)).toEqual(['a']);
+    const close = [{ id: 'a', score: 0.7 }, { id: 'b', score: 0.62 }, { id: 'c', score: 0.5 }];
+    expect(selectEvidence(close, 0.65, { relax: 0.08, margin: 0.2 }).map((h) => h.id)).toEqual(['a', 'b']);
+    expect(selectEvidence(close, 0.65, { relax: 0.08, margin: 0.2, max: 1 }).map((h) => h.id)).toEqual(['a']);
+  });
 });
 
 describe('applyCitations', () => {

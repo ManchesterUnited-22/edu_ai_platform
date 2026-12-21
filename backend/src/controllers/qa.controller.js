@@ -7,6 +7,7 @@ export const ask = async (req, res, next) => {
       studentId: req.user.id,
       classId: req.classRecord.id,
       question: req.body.question,
+      topicId: req.body.topicId ?? null,
     });
     return res.json(result);
   } catch (error) {

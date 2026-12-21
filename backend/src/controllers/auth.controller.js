@@ -4,7 +4,7 @@ import { burnPasswordCheck, hashPassword, verifyPassword } from '../utils/hash.j
 import { signAccessToken } from '../utils/jwt.js';
 import { generateOtpCode, generateResetToken, hashOtp, verifyOtp } from '../utils/otp.js';
 import { sendOtpEmail } from '../services/email.service.js';
-
+import logger from '../utils/logger.js';
 const OTP_EXPIRES_MINUTES = Number(process.env.OTP_EXPIRES_MINUTES ?? 10);
 const RESET_TOKEN_EXPIRES_MINUTES = Number(process.env.RESET_TOKEN_EXPIRES_MINUTES ?? 15);
 const OTP_MAX_ATTEMPTS = Number(process.env.OTP_MAX_ATTEMPTS ?? 5);
@@ -114,16 +114,10 @@ export const forgotPassword = async (req, res, next) => {
       where: { email },
       orderBy: { createdAt: 'desc' },
     });
-    if (latest) {
+       if (latest) {
       const elapsed = (Date.now() - latest.createdAt.getTime()) / 1000;
-      if (elapsed < OTP_RESEND_COOLDOWN_SECONDS) {
-        const wait = Math.ceil(OTP_RESEND_COOLDOWN_SECONDS - elapsed);
-        throw new AppError(
-          `Vui lòng đợi ${wait} giây trước khi gửi lại mã OTP.`,
-          429,
-          'OTP_RESEND_COOLDOWN',
-        );
-      }
+      // Trả cùng một phản hồi chung, không lộ email có tồn tại hay không
+      if (elapsed < OTP_RESEND_COOLDOWN_SECONDS) return res.json(generic);
     }
 
     // Vô hiệu OTP còn hiệu lực
@@ -140,8 +134,8 @@ export const forgotPassword = async (req, res, next) => {
       data: { email, codeHash, expiresAt },
     });
 
-    await sendOtpEmail(email, code);
-
+        // Gửi nền: thời gian phản hồi không phụ thuộc email có tồn tại hay không
+    sendOtpEmail(email, code).catch((err) => logger.error({ err }, 'Gửi OTP thất bại'));
     return res.json(generic);
   } catch (error) {
     return next(error);

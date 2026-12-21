@@ -1,4 +1,4 @@
-id,classId,question,expectedDocumentId,expectedChunkHint,answerable
+id,classId,topicId,question,expectedDocumentId,expectedChunkHint,answerable
 1,,Quang hợp diễn ra ở bào quan nào?,bai_quang_hop.docx,lục lạp,true
 2,,Chất diệp lục có vai trò gì?,bai_quang_hop.docx,diệp lục,true
 3,,Sản phẩm của quang hợp là gì?,bai_quang_hop.docx,oxi,true

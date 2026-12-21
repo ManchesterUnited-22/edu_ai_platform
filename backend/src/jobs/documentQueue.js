@@ -8,37 +8,38 @@ let running = false;
 let stopping = false;
 let current = null;
 
+/** Tài liệu cá nhân: xử lý xong thì lập chỉ mục luôn (kho chuẩn chỉ lập khi xuất bản). */
+async function indexIfPersonal(documentId) {
+  const doc = await prisma.document.findUnique({
+    where: { id: documentId },
+    select: { scope: true },
+  });
+  if (doc?.scope !== 'personal') return;
+  try {
+    await indexDocument(documentId);
+  } catch (err) {
+    await prisma.document.update({
+      where: { id: documentId },
+      data: { processStatus: 'failed', errorMessage: 'Không lập được chỉ mục' },
+    });
+    throw err;
+  }
+}
+
 async function drain() {
   if (running) return;
   running = true;
   while (queue.length > 0 && !stopping) {
     const documentId = queue.shift();
-    
-
-// TRONG vòng while, thay đoạn try:
-try {
-  current = processDocument(documentId);
-  const result = await current;
-  if (result?.ok) {
-    const doc = await prisma.document.findUnique({
-      where: { id: documentId },
-      select: { scope: true },
-    });
-    if (doc?.scope === 'personal') {
-      try {
-        await indexDocument(documentId);
-      } catch (err) {
-        await prisma.document.update({
-          where: { id: documentId },
-          data: { processStatus: 'failed', errorMessage: 'Không lập được chỉ mục' },
-        });
-        throw err;
-      }
+    current = (async () => {
+      const result = await processDocument(documentId);
+      if (result?.ok) await indexIfPersonal(documentId);
+    })();
+    try {
+      await current;
+    } catch (error) {
+      logger.error({ err: error, documentId }, 'Xử lý tài liệu lỗi');
     }
-  }
-} catch (error) {
-  logger.error({ err: error, documentId }, 'Xử lý tài liệu lỗi');
-}
   }
   current = null;
   running = false;

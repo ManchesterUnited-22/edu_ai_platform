@@ -16,7 +16,15 @@ export async function indexDocument(documentId, deps = {}) {
 
   const doc = await prisma.document.findUnique({
     where: { id: documentId },
-    select: { id: true, classId: true, scope: true, uploaderId: true },
+    select: {
+      id: true,
+      classId: true,
+      scope: true,
+      uploaderId: true,
+      topicId: true,
+      fileName: true,
+      topic: { select: { name: true } },
+    },
   });
   const chunks = await prisma.chunk.findMany({
     where: { documentId },
@@ -27,7 +35,10 @@ export async function indexDocument(documentId, deps = {}) {
     throw new AppError('Tài liệu chưa có nội dung để lập chỉ mục', 409, 'NO_CHUNKS');
   }
 
-  const vectors = await embed(chunks.map((c) => c.text));
+  // Ngữ cảnh đi kèm khi embed: đoạn "Sản phẩm của nó là..." sẽ biết mình thuộc bài nào
+  const header = [doc.topic?.name, doc.fileName].filter(Boolean).join(' — ');
+  const vectors = await embed(chunks.map((c) => `${header}\n${c.text}`));
+
   await store.deleteByDocument(documentId);
   await store.upsertChunks(
     chunks.map((c, i) => ({
@@ -40,6 +51,7 @@ export async function indexDocument(documentId, deps = {}) {
       pageNumber: c.pageNumber,
       scope: doc.scope ?? 'standard',
       ownerId: doc.scope === 'personal' ? (doc.uploaderId ?? '') : '',
+      topicId: doc.topicId ?? '',
     })),
   );
   return chunks.length;

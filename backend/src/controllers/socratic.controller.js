@@ -8,6 +8,7 @@ export const solveStep = async (req, res, next) => {
         problem: req.body.problem,
         messages: req.body.messages,
         classId: req.classRecord.id,
+        topicId: req.body.topicId ?? null,
       }),
     );
   } catch (error) {

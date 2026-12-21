@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { listClasses } from '../../api/classes.js';
 import { errorMessage } from '../../api/client.js';
+import { readSelectedClass, saveSelectedClass } from '../../utils/selectedClass.js';
+
 
 export default function ClassPicker({ value, onChange }) {
   const [classes, setClasses] = useState(null);
@@ -10,20 +12,28 @@ export default function ClassPicker({ value, onChange }) {
     listClasses()
       .then((list) => {
         setClasses(list);
-        if (list.length > 0) onChange(list[0].id);
+        if (list.length === 0) return;
+        const saved = readSaved();
+        const initial = list.find((c) => c.id === saved) ?? list[0];
+        onChange(initial.id);
       })
       .catch((err) => setError(errorMessage(err)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const handleChange = (id) => {
+    save(id);
+    onChange(id);
+  };
+
   if (error) return <p className="error">{error}</p>;
-  if (!classes) return <p>Đang tải lớp...</p>;
-  if (classes.length === 0) return <p>Chưa có lớp nào.</p>;
+  if (!classes) return <p>Đang tải môn học...</p>;
+  if (classes.length === 0) return <p>Chưa có môn học nào.</p>;
 
   return (
     <label className="class-picker">
-      Lớp:{' '}
-      <select value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+      Môn:{' '}
+      <select value={value ?? ''} onChange={(e) => handleChange(e.target.value)}>
         {classes.map((c) => (
           <option key={c.id} value={c.id}>{c.name} ({c.subject})</option>
         ))}

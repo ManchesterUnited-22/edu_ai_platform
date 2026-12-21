@@ -71,13 +71,13 @@ const baseBody = ({ system, prompt, generationConfig }) => {
  * @param {{sleep?:Function}} deps chỉ để test
  */
 export async function generateText(
-  { system, prompt, temperature = 0.2, maxOutputTokens = 2048 },
+  { system, prompt, temperature = 0.2, maxOutputTokens = 2048, thinkingBudget },
   deps = {},
 ) {
-  const data = await requestGemini(
-    baseBody({ system, prompt, generationConfig: { temperature, maxOutputTokens } }),
-    deps,
-  );
+  const generationConfig = { temperature, maxOutputTokens };
+  if (thinkingBudget !== undefined) generationConfig.thinkingConfig = { thinkingBudget };
+
+  const data = await requestGemini(baseBody({ system, prompt, generationConfig }), deps);
   return extractText(data);
 }
 
