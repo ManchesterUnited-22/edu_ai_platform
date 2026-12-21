@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getMyProgress } from '../../api/progress.js';
@@ -36,7 +37,7 @@ export default function MyProgressPage() {
 
   useEffect(() => {
     if (!classId) return undefined;
-    let stale = false; // đổi môn nhanh thì bỏ kết quả của môn cũ
+    let stale = false;
     setData(null);
     setError('');
     Promise.all([getMyProgress(classId), getLearningMap(classId), getReviewDue(classId)])
@@ -47,6 +48,8 @@ export default function MyProgressPage() {
 
   const p = data?.progress;
   const steps = data ? nextSteps(data.due, p.weakTopics) : [];
+  const answered = p?.topics.reduce((s, t) => s + t.total, 0) ?? 0;
+  const correct = p?.topics.reduce((s, t) => s + t.correct, 0) ?? 0;
 
   return (
     <>
@@ -65,26 +68,36 @@ export default function MyProgressPage() {
       {data && p.practice.count > 0 && (
         <>
           <div className="stat-grid">
-            <div className="card">
-              <span className="muted">Bài đã hoàn thành</span>
-              <strong>{data.map.summary.completed}/{data.map.summary.total}</strong>
-              <div
-                className="home-bar"
-                role="progressbar"
-                aria-label="Bài đã hoàn thành"
-                aria-valuenow={data.map.summary.percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <span style={{ width: `${data.map.summary.percent}%` }} />
+            {data.map.summary.total > 0 && (
+              <div className="card">
+                <span className="muted">Bài đã hoàn thành</span>
+                <strong>{data.map.summary.completed}/{data.map.summary.total}</strong>
+                <div
+                  className="home-bar"
+                  role="progressbar"
+                  aria-label="Bài đã hoàn thành"
+                  aria-valuenow={data.map.summary.percent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <span style={{ width: `${data.map.summary.percent}%` }} />
+                </div>
+                <Link to="/student/learning">Xem lộ trình học</Link>
               </div>
-              <Link to="/student/learning">Xem lộ trình học</Link>
+            )}
+
+            <div className="card">
+              <span className="muted">Câu trả lời đúng</span>
+              <strong>{correct}/{answered}</strong>
+              <small>{answered ? Math.round((correct / answered) * 100) : 0}% trên tổng số câu đã làm</small>
             </div>
+
             <div className="card">
               <span className="muted">Điểm trung bình ({p.practice.count} quiz)</span>
               <strong>{p.practice.average}/10</strong>
               <small>{trendText(p.practice.trend)}</small>
             </div>
+
             <div className="card">
               <span className="muted">Chuỗi ngày học</span>
               <strong>{p.activity.streak} ngày</strong>
@@ -102,7 +115,7 @@ export default function MyProgressPage() {
               {steps.map((s) => (
                 <div className="row step-row" key={s.name}>
                   <span><strong>{s.name}</strong><br /><small>{s.reason}</small></span>
-                  <Link className="btn btn-light" to={practiceLink(s.topicId)}>Ôn bài này</Link>
+                  <Link className="btn btn-light" to={practiceLink(s.topicId)}>Làm quiz ôn</Link>
                 </div>
               ))}
               <Link to="/student/review">Xem gợi ý ôn tập</Link>
@@ -120,7 +133,7 @@ export default function MyProgressPage() {
           </div>
 
           <div className="card">
-            <h3>Tỉ lệ đúng theo bài</h3>
+            <h3>Tỉ lệ đúng theo bài / tài liệu</h3>
             <TopicAccuracyList topics={p.topics} />
           </div>
         </>

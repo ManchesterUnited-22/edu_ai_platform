@@ -3,8 +3,6 @@ import prisma from './config/db.js';
 import { env } from './config/env.js';
 import { recoverPendingDocuments, stopQueue } from './jobs/documentQueue.js';
 import logger from './utils/logger.js';
-import reviewRouter from './routes/review.js';
-app.use('/api/review', reviewRouter);
 const server = app.listen(env.PORT, () => {
   logger.info(`API chạy tại http://localhost:${env.PORT}`);
   recoverPendingDocuments()

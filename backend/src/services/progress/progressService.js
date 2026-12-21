@@ -78,7 +78,9 @@ export async function getStudentProgress({ studentId, classId }, deps = {}) {
   const firstRecent = practices.length - RECENT_QUIZZES_FOR_WEAK;
   const topicIds = new Map(); // tên bài -> id, để mở quiz ôn đúng bài
   practices.forEach((p, i) => {
-    const { details } = gradeAnswers(p.questions, p.answers ?? {});
+        // Môn tự tạo chưa có bài học thì gom theo tên tài liệu nguồn
+    const questions = p.questions.map((q) => ({ ...q, topic: q.topic ?? q.source?.fileName ?? null }));
+    const { details } = gradeAnswers(questions, p.answers ?? {});
     const byTopic = summarizeByTopic(details);
     for (const q of p.questions) if (q.topic && q.topicId) topicIds.set(q.topic, q.topicId);
     mergeTopicStats(stats, byTopic);
