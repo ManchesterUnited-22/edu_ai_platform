@@ -1,18 +1,23 @@
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-/** attempts: progress.official.attempts */
+const day = (iso) => new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+
+/** attempts: progress.practice.recent, cũ nhất trước */
 export default function ScoreChart({ attempts }) {
-  const data = attempts.map((a) => ({ name: `${a.quizTitle} #${a.attemptNo}`, score: Number(a.score) }));
-  if (data.length === 0) return <p>Chưa có bài kiểm tra nào.</p>;
+  const data = attempts.map((a) => ({ id: a.id, topic: a.topic ?? 'Quiz', date: day(a.submittedAt), score: Number(a.score ?? 0) }));
   return (
     <ResponsiveContainer width="100%" height={240}>
-      <BarChart data={data}>
+      <LineChart data={data} margin={{ top: 8, right: 16, left: -24 }}>
         <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-        <YAxis domain={[0, 10]} />
-        <Tooltip />
-        <Bar dataKey="score" name="Điểm" fill="#2563eb" />
-      </BarChart>
+        <XAxis dataKey="id" tickFormatter={(id) => data.find((d) => d.id === id)?.date} tick={{ fontSize: 12 }} />
+        <YAxis domain={[0, 10]} ticks={[0, 2, 4, 6, 8, 10]} />
+        <Tooltip labelFormatter={(id) => {
+          const d = data.find((x) => x.id === id);
+          return d ? `${d.topic}, ngày ${d.date}` : '';
+        }} />
+        <ReferenceLine y={7} stroke="#16794f" strokeDasharray="6 4" label={{ value: 'Mốc đạt 7', position: 'insideBottomRight', fontSize: 12 }} />
+        <Line dataKey="score" name="Điểm" stroke="#3447e0" strokeWidth={3} dot={{ r: 4 }} />
+      </LineChart>
     </ResponsiveContainer>
   );
 }

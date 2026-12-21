@@ -2,6 +2,8 @@ import { jest } from '@jest/globals';
 import {
   getStudentProgress,
   mergeTopicStats,
+  scoreTrend,
+  summarizeActivity,
   toTopicList,
 } from '../../src/services/progress/progressService.js';
 
@@ -26,67 +28,47 @@ describe('toTopicList / mergeTopicStats', () => {
     const merged = mergeTopicStats({ A: { correct: 1, total: 2 } }, { A: { correct: 2, total: 3 }, B: { correct: 0, total: 1 } });
     expect(merged).toEqual({ A: { correct: 3, total: 5 }, B: { correct: 0, total: 1 } });
   });
-
 });
 
-describe.skip('getStudentProgress', () => {
-  const opts = ['a', 'b', 'c', 'd'];
-  const q = (id, topic, correctIndex) => ({ id, topic, options: opts, correctIndex });
-
-  function prismaWith({ attempts, practices, questions }) {
-    return {
-      quizAttempt: { findMany: jest.fn(async () => attempts) },
-      practiceQuiz: { findMany: jest.fn(async () => practices) },
-      quizQuestion: { findMany: jest.fn(async () => questions) },
-    };
-  }
-
-  const questions = [
-    { quizId: 'z1', question: q('q1', 'A', 1) },
-    { quizId: 'z1', question: q('q2', 'B', 2) },
-    { quizId: 'z1', question: q('q3', 'A', 0) },
-  ];
-  const attempts = [
-    { id: 'a1', quizId: 'z1', studentId: 's1', attemptNo: 1, score: 6.67, answers: { q1: 1, q2: 0, q3: 0 }, submittedAt: new Date('2026-11-01'), quiz: { title: 'KT 1' } },
-    { id: 'a2', quizId: 'z1', studentId: 's1', attemptNo: 2, score: 10, answers: { q1: 1, q2: 2, q3: 0 }, submittedAt: new Date('2026-11-02'), quiz: { title: 'KT 1' } },
-  ];
-  const practices = [
-    { id: 'p1', topic: 'B', score: 0, submittedAt: new Date('2026-11-03'),
-      questions: [q('p1a', 'B', 0), q('p1b', 'B', 0)], answers: { p1a: 3, p1b: 3 } },
-  ];
-
-  test('gộp quiz chính thức + luyện tập: điểm trung bình theo bài tốt nhất, chủ đề yếu', async () => {
-    const prisma = prismaWith({ attempts, practices, questions });
-    const p = await getStudentProgress({ studentId: 's1', classId: 'c1' }, { prisma });
-
-    expect(p.official.count).toBe(2);
-    expect(p.official.average).toBe(10); // 1 quiz, lượt tốt nhất = 10
-    expect(p.official.attempts.map((a) => a.score)).toEqual([6.67, 10]);
-    expect(p.practice).toMatchObject({ count: 1, average: 0 });
-
-    // A: 4/4 đúng. B: quiz đúng 1/2, luyện tập sai 0/2 -> tổng 1/4 = 25% (đủ 3 câu) -> yếu
-    expect(p.topics.find((t) => t.topic === 'A')).toMatchObject({ correct: 4, total: 4, weak: false });
-    expect(p.weakTopics).toHaveLength(1);
-    expect(p.weakTopics[0]).toMatchObject({ topic: 'B', correct: 1, total: 4, accuracy: 0.25 });
+describe('getStudentProgress', () => {
+  const q = (id) => ({ id, topic: 'A', topicId: 't1', options: ['a', 'b'], correctIndex: 0 });
+  const quiz = (i, right) => ({
+    id: `p${i}`, topic: 'A', score: right ? 10 : 0,
+    submittedAt: new Date(Date.UTC(2026, 11, 1 + i, 5)),
+    questions: [q('x'), q('y'), q('z')],
+    answers: right ? { x: 0, y: 0, z: 0 } : { x: 1, y: 1, z: 1 },
   });
+  const run = (list) =>
+    getStudentProgress(
+      { studentId: 's1', classId: 'c1' },
+      { prisma: { practiceQuiz: { findMany: jest.fn(async () => list) } } },
+    );
 
-  test('truy vấn chỉ lấy bài ĐÃ NỘP của đúng học sinh trong đúng lớp', async () => {
-    const prisma = prismaWith({ attempts: [], practices: [], questions: [] });
-    await getStudentProgress({ studentId: 's9', classId: 'c9' }, { prisma });
-    expect(prisma.quizAttempt.findMany.mock.calls[0][0].where).toEqual({
-      studentId: 's9',
-      submittedAt: { not: null },
-      quiz: { classId: 'c9' },
-    });
-    expect(prisma.practiceQuiz.findMany.mock.calls[0][0].where).toMatchObject({ studentId: 's9', classId: 'c9' });
-    expect(prisma.quizQuestion.findMany).not.toHaveBeenCalled(); // không có lượt nào thì khỏi truy vấn câu hỏi
-  });
-
-  test('học sinh chưa làm gì -> số liệu rỗng, không lỗi', async () => {
-    const prisma = prismaWith({ attempts: [], practices: [], questions: [] });
-    const p = await getStudentProgress({ studentId: 's1', classId: 'c1' }, { prisma });
-    expect(p.official).toMatchObject({ count: 0, average: null, attempts: [] });
-    expect(p.practice).toMatchObject({ count: 0, average: null });
+  test('bài từng sai nhiều nhưng 5 quiz gần nhất đã đúng thì không còn yếu', async () => {
+    const list = [...Array(8)].map((_, i) => quiz(i, false)).concat([...Array(5)].map((_, i) => quiz(8 + i, true)));
+    const p = await run(list);
+    expect(p.topics[0]).toMatchObject({ topic: 'A', topicId: 't1', weak: false });
     expect(p.weakTopics).toEqual([]);
+  });
+
+  test('chưa làm quiz nào -> số liệu rỗng', async () => {
+    const p = await run([]);
+    expect(p.practice).toMatchObject({ count: 0, average: null, trend: null });
+    expect(p.activity.streak).toBe(0);
+  });
+});
+
+describe('scoreTrend / summarizeActivity', () => {
+  test('cần đủ 10 quiz mới có xu hướng', () => {
+    expect(scoreTrend([1, 2, 3])).toBeNull();
+    expect(scoreTrend([5, 5, 5, 5, 5, 7, 7, 7, 7, 7])).toBe(2);
+  });
+
+  test('tính ngày theo giờ VN, hôm nay chưa làm thì chuỗi chưa mất', () => {
+    const now = new Date('2026-12-21T03:00:00Z');
+    const a = summarizeActivity([new Date('2026-12-19T03:00:00Z'), new Date('2026-12-19T18:00:00Z')], now);
+    expect(a.streak).toBe(2); // 19/12 và 20/12 (01:00 giờ VN)
+    expect(a.days).toHaveLength(28);
+    expect(a.days.at(-1)).toEqual({ date: '2026-12-21', count: 0 });
   });
 });

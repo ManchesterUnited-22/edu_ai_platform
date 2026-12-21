@@ -32,9 +32,9 @@ maybe('RAG đầu-cuối', () => {
   const CLASS = 'rag-class';
   const prisma = createFakePrisma({
     documents: [{ id: docId, classId: CLASS, fileName: 'Sinh 11.pdf', processStatus: 'ready', publishStatus: 'draft' }],
-    chunks: [
+        chunks: [
       { id: 'rag-k1', documentId: docId, chunkIndex: 0, text: 'Quang hợp là quá trình tạo chất hữu cơ từ CO2 và nước.', pageNumber: 3 },
-      { id: 'rag-k2', documentId: docId, chunkIndex: 1, text: 'Hô hấp tế bào giải phóng năng lượng.', pageNumber: 7 },
+      { id: 'rag-k2', documentId: docId, chunkIndex: 5, text: 'Hô hấp tế bào giải phóng năng lượng.', pageNumber: 7 },
     ],
   });
 
