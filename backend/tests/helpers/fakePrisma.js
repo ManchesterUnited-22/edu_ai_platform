@@ -1,21 +1,27 @@
 // Prisma giả lưu trong bộ nhớ, đủ dùng để test máy trạng thái xuất bản mà không cần Postgres
 export function createFakePrisma({ documents = [], chunks = [] } = {}) {
   const db = {
-    documents: documents.map((d) => ({ ...d })),
+    documents: documents.map((d) => ({ scope: 'standard', ...d })),
     chunks: chunks.map((c) => ({ embeddingId: null, pageNumber: null, ...c })),
   };
 
-  const match = (row, where = {}) =>
-    Object.entries(where).every(([key, cond]) =>
-      cond && typeof cond === 'object' && 'in' in cond ? cond.in.includes(row[key]) : row[key] === cond,
-    );
+  const match = (row, where = {}) => {
+    if (!where || Object.keys(where).length === 0) return true;
+    if (where.OR) return where.OR.some((clause) => match(row, clause));
+    if (where.AND) return where.AND.every((clause) => match(row, clause));
+    return Object.entries(where).every(([key, cond]) => {
+      if (cond && typeof cond === 'object' && 'in' in cond) return cond.in.includes(row[key]);
+      if (cond && typeof cond === 'object' && 'equals' in cond) return row[key] === cond.equals;
+      return row[key] === cond;
+    });
+  };
 
   const prisma = {
     db,
     failTransaction: false,
     document: {
       findUnique: async ({ where }) => {
-        const d = db.documents.find((x) => x.id === where.id);
+        const d = db.documents.find((x) => match(x, where));
         return d ? { ...d } : null;
       },
       findMany: async ({ where } = {}) =>
@@ -24,6 +30,7 @@ export function createFakePrisma({ documents = [], chunks = [] } = {}) {
           .map((d) => ({
             ...d,
             chunks: db.chunks.filter((c) => c.documentId === d.id).map((c) => ({ id: c.id })),
+            topic: d.topic ?? null,
           })),
       updateMany: async ({ where, data }) => {
         const rows = db.documents.filter((d) => match(d, where));
@@ -31,7 +38,7 @@ export function createFakePrisma({ documents = [], chunks = [] } = {}) {
         return { count: rows.length };
       },
       update: async ({ where, data }) => {
-        const row = db.documents.find((d) => d.id === where.id);
+        const row = db.documents.find((d) => match(d, where));
         Object.assign(row, data);
         return { ...row };
       },
@@ -47,7 +54,7 @@ export function createFakePrisma({ documents = [], chunks = [] } = {}) {
         return c ? { ...c } : null;
       },
       update: async ({ where, data }) => {
-        const row = db.chunks.find((c) => c.id === where.id);
+        const row = db.chunks.find((c) => match(c, where));
         Object.assign(row, data);
         return { ...row };
       },
@@ -57,7 +64,6 @@ export function createFakePrisma({ documents = [], chunks = [] } = {}) {
         return { count: rows.length };
       },
     },
-    // Chỉ hỗ trợ câu lệnh: UPDATE "Chunk" SET "embeddingId" = "id" WHERE "documentId" = ${id}
     $executeRaw: async (strings, ...values) => {
       db.chunks.filter((c) => c.documentId === values[0]).forEach((c) => {
         c.embeddingId = c.id;
@@ -73,7 +79,7 @@ export function createFakePrisma({ documents = [], chunks = [] } = {}) {
 
 /** Vector DB giả trong bộ nhớ (cùng giao diện với vectorStore.js). */
 export function createFakeStore() {
-  const byDoc = new Map(); // documentId -> Map(id -> item)
+  const byDoc = new Map();
   return {
     byDoc,
     deleteByDocument: async (documentId) => {
