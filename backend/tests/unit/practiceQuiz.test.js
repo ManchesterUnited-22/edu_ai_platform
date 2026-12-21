@@ -35,6 +35,7 @@ function setup({ now = NOW, docs = [{ id: 'd1', fileName: 'Sinh 11.pdf' }] } = {
     document: { findMany: jest.fn(async () => docs) },
     topic: { findFirst: jest.fn(async ({ where }) => ({ id: where.id, name: 'Quang h\u1ee3p', children: [] })), findMany: jest.fn(async () => [{ id: 't1', name: 'Quang h\u1ee3p' }]) },
     $transaction: jest.fn(async (callback) => callback(prisma)),
+    $executeRaw: jest.fn(async () => 0),
     topicMastery: { findMany: jest.fn(async () => []), create: jest.fn(async () => ({})), upsert: jest.fn(async () => ({})), update: jest.fn(async () => ({})), createMany: jest.fn(async () => ({})) },
     lessonProgress: { findMany: jest.fn(async () => []), create: jest.fn(async () => ({})), upsert: jest.fn(async () => ({})), update: jest.fn(async () => ({})), createMany: jest.fn(async () => ({})) },
     chunk: { findMany: jest.fn(async () => chunks) },
