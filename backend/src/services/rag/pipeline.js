@@ -31,7 +31,7 @@ const refusal = (reason, answer, topScore, relatedTopics = []) => ({
  *          history?:{question:string, answer:string}[]}} input
  */
 export async function answerQuestion(
-  { question, classId, studentId = null, topicId = null, history = [] },
+  { question, classId, studentId = null, topicId = null, history = [], documentId },
   deps = {},
 ) {
   if (detectPromptInjection(question).flagged) {
@@ -53,7 +53,7 @@ export async function answerQuestion(
     standalone = question;
   }
 
-  const hits = await retrieveFn({ question: standalone, classId, studentId, topicId }, deps);
+  const hits = await retrieveFn({ question: standalone, classId, studentId, topicId, documentId }, deps);
   const topScore = hits.length > 0 ? Math.round(hits[0].score * 10000) / 10000 : 0;
   const related = relatedTopicsFrom(hits, 3);
 
@@ -61,7 +61,7 @@ export async function answerQuestion(
     return refusal('no_evidence', NO_DOC_MESSAGE, topScore, related);
   }
 
-  const evidence = selectEvidence(hits, deps.threshold, {
+    const evidence = documentId ? hits : selectEvidence(hits, deps.threshold, {
     relax: env.EVIDENCE_RELAX,
     margin: env.EVIDENCE_MARGIN,
     max: env.MAX_EVIDENCE,

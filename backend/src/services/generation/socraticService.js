@@ -60,7 +60,7 @@ const refused = (reason, reply, extra = {}) => ({
   ...extra,
 });
 
-export async function socraticStep({ problem, messages = [], classId, topicId = null }, deps = {}) {
+export async function socraticStep({ problem, messages = [], classId, studentId, topicId = null }, deps = {}) {
   const last = messages.at(-1);
   if (last && last.role !== 'student') {
     throw new AppError('Tin nhắn cuối phải là của học sinh', 400, 'VALIDATION_ERROR');
@@ -78,7 +78,7 @@ export async function socraticStep({ problem, messages = [], classId, topicId = 
   // Căn cứ tài liệu: truy xuất theo ĐỀ BÀI (ổn định qua các lượt, không bị lệch bởi câu "em không biết")
   const retrieve = deps.retrieve ?? defaultRetrieve;
   const threshold = deps.threshold ?? env.SOCRATIC_THRESHOLD;
-  const hits = await retrieve({ question: problem, classId, topicId }, deps);
+  const hits = await retrieve({ question: problem, classId, studentId, topicId }, deps);
   const topScore = hits.length > 0 ? Math.round(hits[0].score * 10000) / 10000 : 0;
 
   if (!hasEnoughEvidence(topScore, threshold)) {

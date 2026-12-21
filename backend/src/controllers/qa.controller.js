@@ -8,6 +8,7 @@ export const ask = async (req, res, next) => {
       classId: req.classRecord.id,
       question: req.body.question,
       topicId: req.body.topicId ?? null,
+      documentId: req.body.documentId ?? null,
     });
     return res.json(result);
   } catch (error) {

@@ -52,7 +52,7 @@ export default function DocumentViewer({ doc }) {
   return (
     <div className="doc-wrap">
       <div className="doc-bar">
-        <small>Đang xem trong khu vực tài liệu của lớp</small>
+        <small>Đang xem tài liệu</small>
         {url && <a className="doc-download" href={url} download={doc.fileName}>Tải file về máy</a>}
       </div>
       {isImage && <img className="doc-image" src={url} alt={doc.fileName} />}

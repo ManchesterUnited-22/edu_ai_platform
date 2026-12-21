@@ -17,11 +17,14 @@ async function loadRecentHistory({ studentId, classId }, prisma) {
   }
 }
 
-export async function askQuestion({ studentId, classId, question, topicId = null }, deps = {}) {
+export async function askQuestion({ studentId, classId, question, topicId = null, documentId = null }, deps = {}) {
   const prisma = deps.prisma ?? defaultPrisma;
 
   const history = deps.history ?? (await loadRecentHistory({ studentId, classId }, prisma));
-  const result = await answerQuestion({ question, classId, studentId, topicId, history }, deps);
+  const result = await answerQuestion(
+    { question, classId, studentId, topicId, documentId, history },
+    documentId ? { ...deps, threshold: 0.45 } : deps,
+  );
 
   const log = await prisma.qaLog.create({
     data: {

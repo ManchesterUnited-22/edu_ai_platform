@@ -41,6 +41,7 @@ model User {
   fullName     String
   tokenVersion Int      @default(0)
   createdAt    DateTime @default(now())
+  classes      Class[]
 
   
   documents       Document[]
@@ -56,7 +57,11 @@ model Class {
   id         String   @id @default(uuid())
   name       String
   subject    String
-  gradeLevel Int
+  gradeLevel Int?
+  ownerId    String?
+  owner      User?    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, subject])
   createdAt  DateTime @default(now())
 
   topics          Topic[]

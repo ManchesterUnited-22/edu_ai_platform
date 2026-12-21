@@ -3,7 +3,6 @@ import { listClasses } from '../../api/classes.js';
 import { errorMessage } from '../../api/client.js';
 import { readSelectedClass, saveSelectedClass } from '../../utils/selectedClass.js';
 
-
 export default function ClassPicker({ value, onChange }) {
   const [classes, setClasses] = useState(null);
   const [error, setError] = useState('');
@@ -13,7 +12,7 @@ export default function ClassPicker({ value, onChange }) {
       .then((list) => {
         setClasses(list);
         if (list.length === 0) return;
-        const saved = readSaved();
+        const saved = readSelectedClass();
         const initial = list.find((c) => c.id === saved) ?? list[0];
         onChange(initial.id);
       })
@@ -22,7 +21,7 @@ export default function ClassPicker({ value, onChange }) {
   }, []);
 
   const handleChange = (id) => {
-    save(id);
+    saveSelectedClass(id);
     onChange(id);
   };
 
@@ -35,7 +34,7 @@ export default function ClassPicker({ value, onChange }) {
       Môn:{' '}
       <select value={value ?? ''} onChange={(e) => handleChange(e.target.value)}>
         {classes.map((c) => (
-          <option key={c.id} value={c.id}>{c.name} ({c.subject})</option>
+          <option key={c.id} value={c.id}>{c.subject}</option>
         ))}
       </select>
     </label>

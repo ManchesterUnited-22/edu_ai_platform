@@ -2,7 +2,7 @@
 // Lớp thứ hai nằm ở prompt hệ thống: tài liệu và câu hỏi chỉ được coi là DỮ LIỆU.
 
 export const INJECTION_MESSAGE =
-  'Mình chỉ có thể trả lời các câu hỏi về nội dung tài liệu của lớp. Bạn hãy đặt câu hỏi liên quan đến bài học nhé.';
+  'Mình chỉ có thể trả lời các câu hỏi về nội dung tài liệu học tập. Bạn hãy đặt câu hỏi liên quan đến bài học nhé.';
 
 // So khớp trên văn bản đã bỏ dấu + hạ chữ thường nên bắt được cả khi gõ không dấu
 const PATTERNS = [

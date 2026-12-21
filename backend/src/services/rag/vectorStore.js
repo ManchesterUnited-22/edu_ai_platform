@@ -51,12 +51,12 @@ export async function listIdsByDocument(documentId) {
 /**
  * top-K trong kho chuẩn của môn + (nếu có studentId) tài liệu cá nhân của chính học sinh.
  */
-export async function queryChunks({ embedding, classId, studentId = null, topicId = null, topK }) {
+export async function queryChunks({ embedding, classId, studentId = null, topicId = null, topK, documentId= null  }) {
   const collection = await getChunkCollection();
   const res = await collection.query({
     queryEmbeddings: [embedding],
     nResults: topK,
-    where: buildWhere({ classId, studentId, topicId }),
+        where: documentId ? { $and: [{ classId }, { documentId }] } : buildWhere({ classId, studentId, topicId }),
     include: ['documents', 'metadatas', 'distances'],
   });
 

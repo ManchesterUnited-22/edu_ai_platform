@@ -3,7 +3,7 @@ import defaultPrisma from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { embedQuery as defaultEmbedQuery } from './embedder.js';
 import * as defaultStore from './vectorStore.js';
-
+import { sampleChunks } from '../generation/sourceChunks.js';
 const CANDIDATE_FACTOR = 2; // lấy dư ứng viên rồi gộp/lọc, cuối cùng cắt còn topK
 const MIN_OVERLAP = 20;
 
@@ -52,10 +52,30 @@ export function mergeAdjacent(hits) {
  *   pageNumber:number|null,fileName:string,topicId:string|null,topicName:string|null,scope:string}[]>}
  */
 export async function retrieve(
-  { question, classId, studentId = null, topicId = null, topK = env.TOP_K },
+  { question, classId, studentId = null, topicId = null, documentId = null, topK = env.TOP_K },
   deps = {},
 ) {
   const prisma = deps.prisma ?? defaultPrisma;
+    if (documentId) {
+    const rows = await prisma.chunk.findMany({
+      where: {
+        documentId,
+        document: {
+          classId,
+          
+          OR: [{ scope: 'personal', uploaderId: studentId }, { scope: 'standard', publishStatus: 'published' }],
+        },
+      },
+      orderBy: { chunkIndex: 'asc' },
+      select: {
+        id: true, documentId: true, chunkIndex: true, pageNumber: true, text: true,
+        document: { select: { fileName: true, scope: true } },
+      },
+    });
+    return sampleChunks(rows, 30_000).map(({ document, ...c }) => ({
+      ...c, score: 1, fileName: document.fileName, scope: document.scope, topicId: null, topicName: null,
+    }));
+  }
   const embedQuery = deps.embedQuery ?? defaultEmbedQuery;
   const store = deps.store ?? defaultStore;
 
@@ -65,6 +85,7 @@ export async function retrieve(
     classId,
     studentId,
     topicId,
+    documentId,
     topK: topK * CANDIDATE_FACTOR,
   });
   if (hits.length === 0) return [];

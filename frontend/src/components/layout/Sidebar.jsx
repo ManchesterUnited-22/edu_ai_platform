@@ -10,7 +10,7 @@ const NAV = [
       ['/student/materials', 'Tài liệu', 'book'],
       ['/student/ask', 'Hỏi đáp', 'chat'],
       ['/student/socratic', 'Giải từng bước', 'steps'],
-      ['/student/learning', 'Lộ trình học', 'topics'],
+      
     ],
   },
   {
@@ -30,7 +30,6 @@ const NAV = [
 const TABS = [
   ['/student', 'Trang học', 'home', true],
   ['/student/materials', 'Tài liệu', 'book'],
-  ['/student/ask', 'Hỏi đáp', 'chat'],
   ['/student/practice', 'Luyện tập', 'pencil'],
   ['/student/progress', 'Tiến độ', 'chart'],
 ];

@@ -83,12 +83,15 @@ export async function createPracticeQuiz({ user, classId, count = 5, topicId }, 
   const limit = dailyLimit(deps);
 
   // Bài học (hoặc chương) phải thuộc đúng môn này; chọn chương thì lấy luôn các bài con
-  const topic = await prisma.topic.findFirst({
-    where: { id: topicId, classId },
-    select: { id: true, name: true, children: { select: { id: true, name: true } } },
-  });
-  if (!topic) throw new AppError('Không tìm thấy bài học', 404, 'TOPIC_NOT_FOUND');
-  const nameById = new Map([topic, ...topic.children].map((t) => [t.id, t.name]));
+    let topic = null;
+  if (topicId) {
+    topic = await prisma.topic.findFirst({
+      where: { id: topicId, classId },
+      select: { id: true, name: true, children: { select: { id: true, name: true } } },
+    });
+    if (!topic) throw new AppError('Không tìm thấy bài học', 404, 'TOPIC_NOT_FOUND');
+  }
+  const nameById = new Map((topic ? [topic, ...topic.children] : []).map((t) => [t.id, t.name]));
     // Dọn bản ghi tạm bị bỏ dở (server tắt giữa chừng) để không tốn lượt oan của học sinh
   const cutoff = new Date(now.getTime() - 10 * 60_000);
   await prisma.$executeRaw`DELETE FROM "PracticeQuiz"
@@ -98,7 +101,7 @@ export async function createPracticeQuiz({ user, classId, count = 5, topicId }, 
 
   // Lấy chỗ TRƯỚC khi gọi AI (tốn tiền): nhiều yêu cầu song song cũng không vượt được hạn mức
   const placeholder = await prisma.practiceQuiz.create({
-    data: { studentId: user.id, classId, topicId: topic.id, topic: topic.name, questions: [] },
+        data: { studentId: user.id, classId, topicId: topic?.id ?? null, topic: topic?.name ?? 'Tổng hợp', questions: [] },
     select: { id: true },
   });
 
@@ -106,10 +109,10 @@ export async function createPracticeQuiz({ user, classId, count = 5, topicId }, 
     if ((await usedToday(prisma, user.id, now)) > limit) throw limitReached(limit);
 
     const chunks = await loadSourceChunks(
-      { classId, topicIds: [...nameById.keys()], publishedOnly: true },
+      { classId, topicIds: [...nameById.keys()], publishedOnly: Boolean(topic) },
       deps,
     );
-    const raw = await requestRawQuestions({ chunks, count, topic: topic.name }, deps);
+    const raw = await requestRawQuestions({ chunks, count, topic: topic?.name }, deps);
     const { accepted } = filterGeneratedQuestions(raw, chunks, { count, random: deps.random });
     if (accepted.length === 0) {
       throw new AppError('AI không soạn được câu hỏi hợp lệ nào, hãy thử lại', 502, 'GENERATION_INVALID');
@@ -118,14 +121,14 @@ export async function createPracticeQuiz({ user, classId, count = 5, topicId }, 
     const questions = accepted.map((q) => {
       const chunk = chunks[q.sourceIndex];
       // Bài học của câu hỏi = bài của tài liệu làm căn cứ (không tin tên chủ đề do AI tự đặt)
-      const lessonId = chunk.topicId && nameById.has(chunk.topicId) ? chunk.topicId : topic.id;
+      const lessonId = !topic ? null : nameById.has(chunk.topicId) ? chunk.topicId : topic.id;
       return {
         id: randomUUID(),
         text: q.text,
         options: q.options,
         correctIndex: q.correctIndex,
         explanation: q.explanation,
-        topic: nameById.get(lessonId),
+        topic: nameById.get(lessonId) ?? null,
         topicId: lessonId,
         difficulty: q.difficulty,
         source: { chunkId: chunk.id, fileName: chunk.fileName, pageNumber: chunk.pageNumber ?? null },

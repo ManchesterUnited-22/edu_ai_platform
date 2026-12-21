@@ -74,16 +74,7 @@ export default function LandingPage() {
             <p className="lp-note">Dành cho học sinh · học theo lộ trình cá nhân.</p>
           </div>
 
-          <div className="lp-mock" aria-hidden="true">
-            <span className="lp-mock-tag">Minh họa</span>
-            <div className="lp-bubble q">Định nghĩa đạo hàm là gì?</div>
-            <div className="lp-bubble a">
-              Đạo hàm của hàm số tại một điểm là giới hạn tỉ số gia số…
-              <span className="lp-cite"><Icon name="book" /> Bài 1, trang 3</span>
-            </div>
-            <div className="lp-bubble q">Công thức lượng giác nâng cao?</div>
-            <div className="lp-bubble a refuse">Phần này chưa có trong tài liệu, hãy học bài liên quan trước.</div>
-          </div>
+          
         </div>
       </section>
 

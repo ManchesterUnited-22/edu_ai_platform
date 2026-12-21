@@ -24,7 +24,7 @@ export default function SocraticPage() {
     setNotice('');
     setRelated([]);
     try {
-      const data = await askSocratic(classId, problem, history, topicId || underfined);
+      const data = await askSocratic(classId, problem, history, topicId || undefined);
       if (data.refused) {
         // Bị từ chối (an toàn / tiêm lệnh / ngoài tài liệu): hiện thông báo, không đưa vào lịch sử
         setNotice(data.reply);

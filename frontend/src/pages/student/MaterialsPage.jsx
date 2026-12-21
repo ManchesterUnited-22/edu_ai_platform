@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import DocumentChat from '../../components/chat/DocumentChat.jsx';
 
 import {
   deleteDocument,
@@ -9,7 +10,7 @@ import {
 } from '../../api/documents.js';
 
 import { errorMessage } from '../../api/client.js';
-import ClassPicker from '../../components/common/ClassPicker.jsx';
+import SubjectShelf from '../../components/common/ClassPicker.jsx';
 import DocumentViewer from '../../components/documents/DocumentViewer.jsx';
 import formatMath from '../../utils/formatMath.js';
 
@@ -169,7 +170,7 @@ export default function MaterialsPage() {
         )}
 
         <div className="row" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <ClassPicker
+          <SubjectShelf
             value={classId}
             onChange={setClassId}
           />
@@ -255,12 +256,10 @@ export default function MaterialsPage() {
             </button>
           </div>
 
-          <DocumentViewer
-            document={open}
-            chunks={chunks}
-            highlightChunkId={highlightChunkId}
-            formatMath={formatMath}
-          />
+          <div className="doc-split">
+            <DocumentViewer doc={open.document} />
+            <DocumentChat key={open.document.id} classId={classId} documentId={open.document.id} />
+          </div>
         </div>
       )}
     </div>
