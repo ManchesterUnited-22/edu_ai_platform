@@ -50,9 +50,10 @@ describe('generateText', () => {
       throw new Error('timeout');
     });
     await expect(generateText({ prompt: 'x' }, noSleep)).rejects.toMatchObject({ code: 'GENERATION_FAILED' });
-    expect(globalThis.fetch).toHaveBeenCalledTimes(3);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(4);
   });
-    test('model chính 503 liên tục -> chuyển sang model dự phòng', async () => {
+
+  test('model chính 503 liên tục -> chuyển sang model dự phòng', async () => {
     env.GEMINI_FALLBACK_MODEL = 'fallback-model';
     try {
       globalThis.fetch = jest.fn(async (url) =>
