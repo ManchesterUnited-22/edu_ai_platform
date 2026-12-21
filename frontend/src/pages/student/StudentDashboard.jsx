@@ -6,6 +6,7 @@ import { errorMessage } from '../../api/client.js';
 import Icon from '../../components/common/Icon.jsx';
 import { useAuthStore } from '../../store/authStore.js';
 import { readSelectedClass, saveSelectedClass } from '../../utils/selectedClass.js';
+import '../../styles/home.css';
 const ACTIONS = [
   ['/student/ask', 'chat', 'Hỏi đáp', 'Hỏi theo tài liệu, có trích nguồn', 'blue'],
   ['/student/socratic', 'steps', 'Giải từng bước', 'Gia sư gợi ý để em tự tìm ra đáp án', 'sage'],
