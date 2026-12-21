@@ -10,6 +10,7 @@ import { env } from './config/env.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import logger from './utils/logger.js';
 
+
 const app = express();
 // Chạy sau proxy/load balancer thì đặt TRUST_PROXY (số bước proxy, vd 1) để req.ip là IP thật của người dùng
 if (process.env.TRUST_PROXY) {
@@ -72,6 +73,7 @@ app.get('/ready', async (req, res) => {
     checks: { db, chroma },
   });
 });
+
 
 app.use('/api/v1', routes);
 app.use((req, res) =>

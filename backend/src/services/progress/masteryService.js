@@ -21,8 +21,14 @@ export function tallyByTopic(questions, details) {
 }
 
 /** Có câu sai -> về hộp 0 (ôn lại sau 1 ngày). Đúng hết -> lên 1 hộp, ôn lại muộn hơn. */
+/** Đúng hết -> lên 1 hộp. Sai nhiều hơn hoặc bằng đúng -> về hộp 0. Sai ít hơn đúng -> tụt 1 hộp. */
 export function nextMastery(existing, { correct, wrong }, now) {
-  const box = wrong > 0 ? 0 : Math.min((existing?.box ?? 0) + 1, REVIEW_DAYS.length - 1);
+  const prev = existing?.box ?? 0;
+  let box;
+  if (wrong === 0) box = Math.min(prev + 1, REVIEW_DAYS.length - 1);
+  else if (wrong >= correct) box = 0;
+  else box = Math.max(prev - 1, 0);
+
   return {
     correctCount: (existing?.correctCount ?? 0) + correct,
     wrongCount: (existing?.wrongCount ?? 0) + wrong,

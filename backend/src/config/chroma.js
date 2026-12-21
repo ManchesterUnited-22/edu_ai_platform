@@ -10,7 +10,10 @@ export const chromaClient = new ChromaClient({
   ssl: url.protocol === 'https:',
 });
 
-export const CHUNK_COLLECTION = 'edu_chunks';
+// Test dùng collection riêng (vector giả 3 chiều) để không đụng dữ liệu thật 768 chiều.
+// Có thể ghi đè bằng biến môi trường CHROMA_COLLECTION.
+export const CHUNK_COLLECTION =
+  process.env.CHROMA_COLLECTION ?? (process.env.NODE_ENV === 'test' ? 'edu_chunks_test' : 'edu_chunks');
 
 let collectionPromise;
 

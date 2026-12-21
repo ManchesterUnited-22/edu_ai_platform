@@ -5,6 +5,7 @@ import { gradeAnswers, summarizeByTopic } from '../quiz/scoring.js';
 /** Chủ đề bị coi là yếu khi đúng dưới 60% (và đã có đủ số câu để kết luận). */
 export const WEAK_ACCURACY = 0.6;
 export const MIN_ANSWERS = 3;
+export const RECENT_QUIZZES_FOR_WEAK = 5; // chỉ xét 5 quiz gần nhất để xác định chủ đề yếu
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -40,11 +41,15 @@ export async function getStudentProgress({ studentId, classId }, deps = {}) {
     select: { id: true, topic: true, score: true, questions: true, answers: true, submittedAt: true },
   });
 
-  const stats = {};
-  for (const p of practices) {
+  const stats = {}; // toàn bộ lịch sử
+  const recentStats = {}; // chỉ các quiz gần nhất, dùng để xác định chủ đề yếu
+  const firstRecent = practices.length - RECENT_QUIZZES_FOR_WEAK;
+  practices.forEach((p, i) => {
     const { details } = gradeAnswers(p.questions, p.answers ?? {});
-    mergeTopicStats(stats, summarizeByTopic(details));
-  }
+    const byTopic = summarizeByTopic(details);
+    mergeTopicStats(stats, byTopic);
+    if (i >= firstRecent) mergeTopicStats(recentStats, byTopic);
+  });
   const topics = toTopicList(stats);
 
   return {
@@ -56,7 +61,7 @@ export async function getStudentProgress({ studentId, classId }, deps = {}) {
         .map((p) => ({ id: p.id, topic: p.topic, score: p.score, submittedAt: p.submittedAt })),
     },
     topics,
-    weakTopics: topics.filter((t) => t.weak),
+    weakTopics: toTopicList(recentStats).filter((t) => t.weak),
   };
 }
 
