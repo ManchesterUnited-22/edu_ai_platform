@@ -7,7 +7,7 @@ import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage.jsx';
 import LandingPage from '../pages/LandingPage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 import LearningMapPage from '../pages/student/LearningMapPage.jsx';
-import AskPage from '../pages/student/AskPage.jsx';
+
 
 import MaterialsPage from '../pages/student/MaterialsPage.jsx';
 import MyProgressPage from '../pages/student/MyProgressPage.jsx';
@@ -50,7 +50,7 @@ export default function AppRoutes() {
             <Route element={<ProtectedRoute />}>
               <Route path="/student" element={<StudentDashboard />} />
               <Route path="/student/materials" element={<MaterialsPage />} />
-              <Route path="/student/ask" element={<AskPage />} />
+              <Route path="/student/ask" element={<Navigate to="/student/materials" replace />} />
               <Route path="/student/socratic" element={<SocraticPage />} />
               <Route path="/student/practice" element={<PracticeQuizPage />} />
               <Route path="/student/progress" element={<MyProgressPage />} />

@@ -12,7 +12,6 @@ export default function StudentDashboard() {
                 <div className="row" style={{ marginTop: 16, flexWrap: 'wrap', gap: 8 }}>
           {[
             ['/student/materials', 'Tài liệu'],
-            ['/student/ask', 'Hỏi đáp'],
             ['/student/socratic', 'Giải từng bước'],
             ['/student/practice', 'Quiz'],
             ['/student/learning', 'Lộ trình học'],

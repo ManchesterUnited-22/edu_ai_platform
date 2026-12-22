@@ -8,6 +8,7 @@ export const askQuestionSchema = z.object({
 export const socraticSchema = z.object({
   problem: z.string().trim().min(5).max(1500),
   topicId: z.string().uuid().optional(),
+  documentId: z.string().uuid().optional(),
   messages: z
     .array(
       z.object({

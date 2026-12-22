@@ -52,11 +52,11 @@ export function mergeAdjacent(hits) {
  *   pageNumber:number|null,fileName:string,topicId:string|null,topicName:string|null,scope:string}[]>}
  */
 export async function retrieve(
-  { question, classId, studentId = null, topicId = null, documentId = null, topK = env.TOP_K },
+  { question, classId, studentId = null, topicId = null, documentId = null, wholeDocument = true, topK = env.TOP_K },
   deps = {},
 ) {
   const prisma = deps.prisma ?? defaultPrisma;
-    if (documentId) {
+    if (documentId && wholeDocument) {
     const rows = await prisma.chunk.findMany({
       where: {
         documentId,
