@@ -29,7 +29,9 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--primary);bo
 .icon-badge{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:14px;background:var(--tint);color:var(--primary)}
 .icon-badge.sage{background:var(--sage-t);color:var(--sage)}
 .icon-badge.ochre{background:#fff3c4;color:#8a6100}
-
+/* Nút quay lại */
+.back-link{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-bottom:16px;padding:6px 16px 6px 12px;border:2px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);font:600 .9rem var(--sans);text-decoration:none;cursor:pointer;transition:border-color .15s,background-color .15s}
+.back-link:hover{border-color:var(--ink);background:var(--tint)}
 /* Khung ứng dụng */
 .header{position:sticky;top:0;z-index:20;height:68px;display:flex;align-items:center;gap:20px;padding:0 24px;background:var(--surface);border-bottom:2px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-weight:800;font-size:1.15rem}

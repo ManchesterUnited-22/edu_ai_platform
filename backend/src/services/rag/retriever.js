@@ -47,6 +47,13 @@ export function mergeAdjacent(hits) {
   return merged;
 }
 
+// Câu hỏi về TOÀN BỘ tài liệu (tóm tắt, ý chính...): tìm theo nghĩa sẽ không ra đoạn nào sát
+const OVERVIEW_PATTERN =
+  /(tóm tắt|tổng quan|khái quát)\s*($|[?.!,]|(toàn bộ |nội dung )?(của )?(tài liệu|file|bài này|nội dung))|(nội dung|ý) chính|(tài liệu|file|bài) (này )?(nói|viết|trình bày|đề cập)( đến| tới)? (về )?(cái )?gì|summar(y|ize|ise)/i;
+
+export const isOverviewQuestion = (question) =>
+  OVERVIEW_PATTERN.test(question.normalize('NFC').trim());
+
 /**
  * @returns {Promise<{id:string,text:string,score:number,documentId:string,chunkIndex:number,
  *   pageNumber:number|null,fileName:string,topicId:string|null,topicName:string|null,scope:string}[]>}
@@ -56,13 +63,15 @@ export async function retrieve(
   deps = {},
 ) {
   const prisma = deps.prisma ?? defaultPrisma;
-    if (documentId && wholeDocument) {
+
+  // Tài liệu ngắn (hoặc câu hỏi tổng quan): đưa cả tài liệu vào prompt.
+  // Tài liệu dài: rơi xuống phần tìm theo nghĩa bên dưới, chỉ trong đúng tài liệu đó.
+  if (documentId && wholeDocument) {
     const rows = await prisma.chunk.findMany({
       where: {
         documentId,
         document: {
           classId,
-          
           OR: [{ scope: 'personal', uploaderId: studentId }, { scope: 'standard', publishStatus: 'published' }],
         },
       },
@@ -72,10 +81,18 @@ export async function retrieve(
         document: { select: { fileName: true, scope: true } },
       },
     });
-    return sampleChunks(rows, 30_000).map(({ document, ...c }) => ({
-      ...c, score: 1, fileName: document.fileName, scope: document.scope, topicId: null, topicName: null,
-    }));
+    if (rows.length === 0) return [];
+
+    const totalChars = rows.reduce((sum, r) => sum + r.text.length, 0);
+    if (totalChars <= env.WHOLE_DOC_MAX_CHARS || isOverviewQuestion(question)) {
+      // sampleChunks giữ nguyên nếu đủ ngắn, còn không thì lấy mẫu rải đều (cho câu tổng quan)
+      return sampleChunks(rows, env.WHOLE_DOC_MAX_CHARS).map(({ document, ...c }) => ({
+        ...c, score: 1, fileName: document.fileName, scope: document.scope, topicId: null, topicName: null,
+      }));
+    }
   }
+
+  const limit = documentId ? env.DOC_TOP_K : topK;
   const embedQuery = deps.embedQuery ?? defaultEmbedQuery;
   const store = deps.store ?? defaultStore;
 
@@ -86,7 +103,7 @@ export async function retrieve(
     studentId,
     topicId,
     documentId,
-    topK: topK * CANDIDATE_FACTOR,
+    topK: limit * CANDIDATE_FACTOR,
   });
   if (hits.length === 0) return [];
 
@@ -126,5 +143,5 @@ export async function retrieve(
 
   return mergeAdjacent(visible)
     .sort((a, b) => b.score - a.score)
-    .slice(0, topK);
+    .slice(0, limit);
 }

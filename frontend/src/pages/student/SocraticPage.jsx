@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import BackLink from '../../components/common/BackLink.jsx';
 import { listDocuments } from '../../api/documents.js';
 import { askSocratic } from '../../api/socratic.js';
 import { errorMessage } from '../../api/client.js';
@@ -99,7 +99,7 @@ export default function SocraticPage() {
 
   return (
     <>
-      <Link to="/student">← Quay lại</Link>
+      <BackLink to="/student" />
       <h2>Giải bài từng bước (Socratic)</h2>
       <p>
         Chọn môn và tài liệu em đang học. Gia sư sẽ gợi ý dần dựa trên đúng tài liệu đó

@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import prisma from '../backend/src/config/db.js';
 import { env } from '../backend/src/config/env.js';
 import { retrieve } from '../backend/src/services/rag/retriever.js';
-import { aggregate, countRelevant, evaluateRow } from './metrics.js';
 import { bestThreshold, sweepThresholds } from './thresholdTuning.js';
 import { answerQuestion } from '../backend/src/services/rag/pipeline.js';
 import { aggregate, countRelevant, evaluateAnswer, evaluateRow } from './metrics.js';

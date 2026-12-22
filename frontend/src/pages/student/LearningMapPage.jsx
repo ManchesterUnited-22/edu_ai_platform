@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getLearningMap, getReviewDue } from '../../api/learning.js';
 import { errorMessage } from '../../api/client.js';
 import ClassPicker from '../../components/common/ClassPicker.jsx';
+import BackLink from '../../components/common/BackLink.jsx';
 
 const STATUS_LABEL = { not_started: 'Chưa học', in_progress: 'Đang học', completed: 'Hoàn thành' };
 const STATUS_COLOR = { not_started: '#6b7a90', in_progress: '#2563b0', completed: '#2f9e6e' };
@@ -41,7 +42,7 @@ export default function LearningMapPage() {
 
   return (
     <>
-      <Link to="/student">← Quay lại</Link>
+      <BackLink to="/student" />
       <h2>Lộ trình học</h2>
       <ClassPicker value={classId} onChange={setClassId} />
       {error && <p className="error">{error}</p>}

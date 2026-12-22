@@ -5,6 +5,7 @@ import ClassPicker from '../../components/common/ClassPicker.jsx';
 import QuestionCard from '../../components/quiz/QuestionCard.jsx';
 import QuizResult from '../../components/quiz/QuizResult.jsx';
 import { useSearchParams } from 'react-router-dom';
+import BackLink from '../../components/common/BackLink.jsx';
 export default function PracticeQuizPage() {
   const [classId, setClassId] = useState(null);
   const [list, setList] = useState(null);
@@ -52,7 +53,7 @@ export default function PracticeQuizPage() {
   if (view) {
     return (
       <>
-        <button type="button" className="btn btn-light" onClick={() => setView(null)}>← Danh sách bài</button>
+        <BackLink onClick={() => setView(null)}>Danh sách bài</BackLink>
         <h2>Làm quiz</h2>
         {view.questions.map((q, i) => (
           <QuestionCard key={q.id} index={i} question={q} selected={answers[q.id]}

@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import DocumentChat from '../../components/chat/DocumentChat.jsx';
@@ -14,6 +13,7 @@ import { errorMessage } from '../../api/client.js';
 import SubjectShelf from '../../components/common/SubjectShelf.jsx';
 import BookShelf from '../../components/documents/BookShelf.jsx';
 import DocumentViewer from '../../components/documents/DocumentViewer.jsx';
+import BackLink from '../../components/common/BackLink.jsx';
 
 export default function MaterialsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -248,17 +248,7 @@ export default function MaterialsPage() {
       {/* Khu vực xem tài liệu và chat */}
       {open && (
         <div className="document-view">
-          <div
-            className="row"
-            style={{ marginBottom: 16 }}
-          >
-            <button
-              className="btn btn-light"
-              onClick={closeDoc}
-            >
-              ← Quay lại
-            </button>
-          </div>
+          <BackLink onClick={closeDoc} />
 
           <div className={`doc-split view-${view}`}>
             <div className="doc-pane">

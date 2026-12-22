@@ -26,6 +26,9 @@ export const env = {
   CHUNK_SIZE: Number(process.env.CHUNK_SIZE ?? 800),
   CHUNK_OVERLAP: Number(process.env.CHUNK_OVERLAP ?? 100),
   TOP_K: Number(process.env.TOP_K ?? 5),
+    // Hỏi trong MỘT tài liệu: ngắn hơn ngưỡng này thì đưa cả tài liệu, dài hơn thì tìm theo nghĩa
+  WHOLE_DOC_MAX_CHARS: Number(process.env.WHOLE_DOC_MAX_CHARS ?? 30_000),
+  DOC_TOP_K: Number(process.env.DOC_TOP_K ?? 8),
   CONFIDENCE_THRESHOLD: Number(process.env.CONFIDENCE_THRESHOLD ?? 0.65),
     // Chọn đoạn đưa vào prompt: hạ ngưỡng thêm EVIDENCE_RELAX so với ngưỡng từ chối,
   // nhưng bỏ đoạn thấp hơn đoạn tốt nhất quá EVIDENCE_MARGIN, tối đa MAX_EVIDENCE đoạn

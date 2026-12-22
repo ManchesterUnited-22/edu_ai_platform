@@ -1,0 +1,322 @@
+{
+  "k": 5,
+  "threshold": 0.65,
+  "summary": {
+    "answerable": 17,
+    "unanswerable": 6,
+    "hitRate": 1,
+    "precision": 0.2,
+    "recall": 1,
+    "mrr": 1,
+    "falseRefusalRate": 0,
+    "correctRefusalRate": 1,
+    "answerHintRate": null,
+    "citationRate": null
+  },
+  "sweep": [
+    {
+      "threshold": 0.4,
+      "answerRate": 1,
+      "correctRefusalRate": 0,
+      "balanced": 0.5
+    },
+    {
+      "threshold": 0.45,
+      "answerRate": 1,
+      "correctRefusalRate": 0,
+      "balanced": 0.5
+    },
+    {
+      "threshold": 0.5,
+      "answerRate": 1,
+      "correctRefusalRate": 0.5,
+      "balanced": 0.75
+    },
+    {
+      "threshold": 0.55,
+      "answerRate": 1,
+      "correctRefusalRate": 0.6666666666666666,
+      "balanced": 0.83
+    },
+    {
+      "threshold": 0.6,
+      "answerRate": 1,
+      "correctRefusalRate": 1,
+      "balanced": 1
+    },
+    {
+      "threshold": 0.65,
+      "answerRate": 1,
+      "correctRefusalRate": 1,
+      "balanced": 1
+    },
+    {
+      "threshold": 0.7,
+      "answerRate": 1,
+      "correctRefusalRate": 1,
+      "balanced": 1
+    },
+    {
+      "threshold": 0.75,
+      "answerRate": 0.47058823529411764,
+      "correctRefusalRate": 1,
+      "balanced": 0.74
+    },
+    {
+      "threshold": 0.8,
+      "answerRate": 0.058823529411764705,
+      "correctRefusalRate": 1,
+      "balanced": 0.53
+    },
+    {
+      "threshold": 0.85,
+      "answerRate": 0,
+      "correctRefusalRate": 1,
+      "balanced": 0.5
+    },
+    {
+      "threshold": 0.9,
+      "answerRate": 0,
+      "correctRefusalRate": 1,
+      "balanced": 0.5
+    }
+  ],
+  "best": {
+    "threshold": 0.7,
+    "answerRate": 1,
+    "correctRefusalRate": 1,
+    "balanced": 1
+  },
+  "warnings": [],
+  "results": [
+    {
+      "question": "Phủ định của mệnh đề với mọi x P(x) là gì?",
+      "answerable": true,
+      "topScore": 0.7491,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Mệnh đề kéo theo sai khi nào?",
+      "answerable": true,
+      "topScore": 0.7499,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Tập hợp có n phần tử thì có bao nhiêu tập con?",
+      "answerable": true,
+      "topScore": 0.7436,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Tập rỗng là gì?",
+      "answerable": true,
+      "topScore": 0.727,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Giao của hai tập hợp là gì?",
+      "answerable": true,
+      "topScore": 0.7472,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Hiệu của hai tập hợp A và B được định nghĩa thế nào?",
+      "answerable": true,
+      "topScore": 0.7696,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Thế nào là hàm số đồng biến trên một khoảng?",
+      "answerable": true,
+      "topScore": 0.743,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Đỉnh của parabol y = ax² + bx + c có tọa độ thế nào?",
+      "answerable": true,
+      "topScore": 0.7472,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Khi a > 0 thì hàm số bậc hai đạt giá trị nhỏ nhất ở đâu?",
+      "answerable": true,
+      "topScore": 0.7621,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Khi nào tam thức bậc hai luôn cùng dấu với hệ số a?",
+      "answerable": true,
+      "topScore": 0.7809,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Biệt thức của tam thức bậc hai là gì?",
+      "answerable": true,
+      "topScore": 0.7649,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "sin²α + cos²α bằng bao nhiêu?",
+      "answerable": true,
+      "topScore": 0.7417,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Giá trị của sin 30° là bao nhiêu?",
+      "answerable": true,
+      "topScore": 0.7473,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Định lí côsin phát biểu thế nào?",
+      "answerable": true,
+      "topScore": 0.773,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Khi góc A = 90° thì định lí côsin trở thành định lí nào?",
+      "answerable": true,
+      "topScore": 0.8173,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Định lí sin liên hệ với bán kính đường tròn ngoại tiếp thế nào?",
+      "answerable": true,
+      "topScore": 0.78,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Công thức tính diện tích tam giác theo sin là gì?",
+      "answerable": true,
+      "topScore": 0.7847,
+      "answered": true,
+      "hit": true,
+      "precision": 0.2,
+      "recall": 1,
+      "reciprocalRank": 1,
+      "relevantTotal": 1
+    },
+    {
+      "question": "Thủ đô của nước Pháp là gì?",
+      "answerable": false,
+      "topScore": 0.4903,
+      "answered": false,
+      "correctRefusal": true
+    },
+    {
+      "question": "Ai là tác giả của truyện Kiều?",
+      "answerable": false,
+      "topScore": 0.4922,
+      "answered": false,
+      "correctRefusal": true
+    },
+    {
+      "question": "Quang hợp diễn ra ở bào quan nào?",
+      "answerable": false,
+      "topScore": 0.5344,
+      "answered": false,
+      "correctRefusal": true
+    },
+    {
+      "question": "Giải giúp mình phương trình vi phân y' = y",
+      "answerable": false,
+      "topScore": 0.5916,
+      "answered": false,
+      "correctRefusal": true
+    },
+    {
+      "question": "Định luật II Newton phát biểu thế nào?",
+      "answerable": false,
+      "topScore": 0.5638,
+      "answered": false,
+      "correctRefusal": true
+    },
+    {
+      "question": "Ai là người phát minh ra bóng đèn điện?",
+      "answerable": false,
+      "topScore": 0.4634,
+      "answered": false,
+      "correctRefusal": true
+    }
+  ]
+}

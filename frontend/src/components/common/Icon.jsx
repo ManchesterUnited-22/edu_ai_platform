@@ -21,6 +21,7 @@ const PATHS = {
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4',
   chevron: 'M6 9l6 6 6-6',
   shield: 'M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z M9 12l2 2 4-4',
+  back: 'M19 12H5 M11 6l-6 6 6 6',
 };
 
 export default function Icon({ name }) {

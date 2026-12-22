@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { register } from '../../api/auth.js';
 import { errorMessage } from '../../api/client.js';
 import { useAuthStore } from '../../store/authStore.js';
+import BackLink from '../../components/common/BackLink.jsx';
 
 export default function RegisterPage() {
   const user = useAuthStore((s) => s.user);
@@ -119,7 +120,7 @@ export default function RegisterPage() {
           {busy ? 'Đang tạo tài khoản...' : 'Đăng ký'}
         </button>
         <p className="rg-back">
-          <Link to="/">← Về trang chủ</Link>
+          <BackLink to="/">Về trang chủ</BackLink>
         </p>
       </form>
     </div>
