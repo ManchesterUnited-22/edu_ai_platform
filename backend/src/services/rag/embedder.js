@@ -60,9 +60,17 @@ export async function embedDocuments(texts) {
   }
   return vectors;
 }
+// Cùng một câu hỏi/đề bài thường được embed lại nhiều lần (Socratic tìm theo đề bài ở MỌI lượt),
+// nên nhớ kết quả trong bộ nhớ. Chỉ lưu khi thành công, giới hạn 200 mục.
+const QUERY_CACHE_MAX = 200;
+const queryCache = new Map();
 
 /** Vector hóa một câu hỏi (dùng khi tìm kiếm). */
 export async function embedQuery(text) {
+  const cached = queryCache.get(text);
+  if (cached) return cached;
   const [vector] = await batchEmbed([text], 'RETRIEVAL_QUERY');
+  if (queryCache.size >= QUERY_CACHE_MAX) queryCache.delete(queryCache.keys().next().value);
+  queryCache.set(text, vector);
   return vector;
 }

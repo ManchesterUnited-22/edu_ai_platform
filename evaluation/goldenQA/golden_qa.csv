@@ -1,10 +1,24 @@
-id,classId,topicId,question,expectedDocumentId,expectedChunkHint,answerable
-1,,Quang hợp diễn ra ở bào quan nào?,bai_quang_hop.docx,lục lạp,true
-2,,Chất diệp lục có vai trò gì?,bai_quang_hop.docx,diệp lục,true
-3,,Sản phẩm của quang hợp là gì?,bai_quang_hop.docx,oxi,true
-4,,Cây xanh lấy năng lượng từ đâu để tạo chất hữu cơ?,bai_quang_hop.docx,ánh sáng,true
-5,,Rễ cây có vai trò gì đối với quang hợp?,bai_quang_hop.docx,rễ,true
-6,,Thiếu nước ảnh hưởng thế nào đến quang hợp?,bai_quang_hop.docx,nước,true
-7,,Thủ đô của nước Pháp là gì?,,,false
-8,,Công thức tính diện tích hình tròn là gì?,,,false
-9,,Ai là tác giả của truyện Kiều?,,,false
+=id,classId,topicId,question,expectedDocumentId,expectedChunkHint,answerable
+1,,,Phủ định của mệnh đề với mọi x P(x) là gì?,Toán 10 - Mệnh đề.docx,tồn tại x sao cho không,true
+2,,,Mệnh đề kéo theo sai khi nào?,Toán 10 - Mệnh đề.docx,chỉ sai khi P đúng và Q sai,true
+3,,,Tập hợp có n phần tử thì có bao nhiêu tập con?,Toán 10 - Tập hợp.docx,n phần tử thì có,true
+4,,,Tập rỗng là gì?,Toán 10 - Tập hợp.docx,không chứa phần tử nào,true
+5,,,Giao của hai tập hợp là gì?,Toán 10 - Các phép toán trên tập hợp.docx,thuộc cả A và B,true
+6,,,Hiệu của hai tập hợp A và B được định nghĩa thế nào?,Toán 10 - Các phép toán trên tập hợp.docx,thuộc A nhưng không thuộc B,true
+7,,,Thế nào là hàm số đồng biến trên một khoảng?,Toán 10 - Hàm số.docx,đồng biến trên,true
+8,,,Đỉnh của parabol y = ax² + bx + c có tọa độ thế nào?,Toán 10 - Hàm số bậc hai.docx,có đỉnh I,true
+9,,,Khi a > 0 thì hàm số bậc hai đạt giá trị nhỏ nhất ở đâu?,Toán 10 - Hàm số bậc hai.docx,giá trị nhỏ nhất tại đỉnh,true
+10,,,Khi nào tam thức bậc hai luôn cùng dấu với hệ số a?,Toán 10 - Dấu của tam thức bậc hai.docx,Δ < 0,true
+11,,,Biệt thức của tam thức bậc hai là gì?,Toán 10 - Dấu của tam thức bậc hai.docx,biệt thức,true
+12,,,sin²α + cos²α bằng bao nhiêu?,Toán 10 - Giá trị lượng giác của một góc.docx,cos²α,true
+13,,,Giá trị của sin 30° là bao nhiêu?,Toán 10 - Giá trị lượng giác của một góc.docx,sin 30°,true
+14,,,Định lí côsin phát biểu thế nào?,Toán 10 - Định lí côsin.docx,Định lí côsin:,true
+15,,,Khi góc A = 90° thì định lí côsin trở thành định lí nào?,Toán 10 - Định lí côsin.docx,Pythagore,true
+16,,,Định lí sin liên hệ với bán kính đường tròn ngoại tiếp thế nào?,Toán 10 - Định lí sin.docx,bán kính đường tròn ngoại tiếp,true
+17,,,Công thức tính diện tích tam giác theo sin là gì?,Toán 10 - Định lí sin.docx,diện tích tam giác,true
+18,,,Thủ đô của nước Pháp là gì?,,,false
+19,,,Ai là tác giả của truyện Kiều?,,,false
+20,,,Quang hợp diễn ra ở bào quan nào?,,,false
+21,,,Giải giúp mình phương trình vi phân y' = y,,,false
+22,,,Định luật II Newton phát biểu thế nào?,,,false
+23,,,Ai là người phát minh ra bóng đèn điện?,,,false

@@ -36,6 +36,12 @@ export const env = {
   QA_HISTORY_TURNS: Number(process.env.QA_HISTORY_TURNS ?? 2),
   QA_HISTORY_WINDOW_MIN: Number(process.env.QA_HISTORY_WINDOW_MIN ?? 30),
   SOCRATIC_THRESHOLD: Number(process.env.SOCRATIC_THRESHOLD ?? 0.5),
+    // Ngân sách "suy nghĩ" của Gemini 2.5 (token). 0 = tắt, nhanh nhất.
+  // Hỏi đáp bám sát tài liệu nên không cần nghĩ; Socratic phải kiểm tra lời giải của học sinh nên cho một ít (tối thiểu 512 nếu bật)
+  QA_THINKING_BUDGET: Number(process.env.QA_THINKING_BUDGET ?? 0),
+  SOCRATIC_THINKING_BUDGET: Number(process.env.SOCRATIC_THINKING_BUDGET ?? 512),
+  // Chờ tối đa bao lâu cho một lần gọi Gemini khi học sinh đang đợi (ms); quá hạn thì chuyển model dự phòng
+  INTERACTIVE_TIMEOUT_MS: Number(process.env.INTERACTIVE_TIMEOUT_MS ?? 20_000),
   DATABASE_URL: process.env.DATABASE_URL ?? '',
   CHROMA_URL: process.env.CHROMA_URL ?? 'http://localhost:8001',
 

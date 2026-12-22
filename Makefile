@@ -12,3 +12,5 @@ test:
 
 reindex:
 	docker compose exec backend npm run reindex
+seed:
+	docker compose exec backend npm run seed

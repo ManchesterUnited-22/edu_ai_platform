@@ -86,9 +86,18 @@ export async function socraticStep({ problem, messages = [], classId, studentId,
   }
   const evidence = selectEvidence(hits, threshold);
 
-  const generate =
+   const generate =
     deps.generate ??
-    ((p) => generateText({ system: p.system, prompt: p.user, temperature: 0.3, maxOutputTokens: 2048 }));
+    ((p) =>
+      generateText({
+        system: p.system,
+        prompt: p.user,
+        temperature: 0.3,
+        maxOutputTokens: 1024 + env.SOCRATIC_THINKING_BUDGET,
+        thinkingBudget: env.SOCRATIC_THINKING_BUDGET,
+        retries: 2,
+        timeoutMs: env.INTERACTIVE_TIMEOUT_MS,
+      }));
   const prompt = buildSocraticPrompt({ problem, messages, evidence });
   const { reply, guarded } = await guardedReply(generate, prompt);
 

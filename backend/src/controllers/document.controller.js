@@ -80,7 +80,7 @@ export const getDocument = async (req, res, next) => {
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 const pageHtml = (body) => `<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>
-body{font:16px/1.7 Georgia,'Times New Roman',serif;color:#1f2a3c;max-width:760px;margin:0 auto;padding:32px 24px}
+body{font:16px/1.7 system-ui,'Segoe UI',Roboto,Arial,'Noto Sans',sans-serif;color:#1f2a3c;max-width:760px;margin:0 auto;padding:32px 24px}
 img{max-width:100%;height:auto}
 table{border-collapse:collapse;width:100%}
 td,th{border:1px solid #cbd5e1;padding:6px 10px;vertical-align:top}

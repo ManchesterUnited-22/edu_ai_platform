@@ -17,7 +17,7 @@ const backoff = (attempt) => BASE_DELAY_MS * 2 ** attempt + Math.floor(Math.rand
  * Gọi một model, thử lại khi lỗi tạm thời (429, 5xx, timeout, mất mạng).
  * Trả về { data } nếu thành công, hoặc { error, retryable } nếu thất bại.
  */
-async function callModel(model, body, retries, sleep) {
+async function callModel(model, body, retries, sleep, timeoutMs = TIMEOUT_MS) {
   let lastError = 'unknown';
   for (let attempt = 0; attempt < retries; attempt += 1) {
     const isLast = attempt === retries - 1;
@@ -27,7 +27,7 @@ async function callModel(model, body, retries, sleep) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
       // timeout / mất mạng -> thử lại
@@ -48,7 +48,7 @@ async function callModel(model, body, retries, sleep) {
 }
 
 /** Gửi yêu cầu generateContent. Model chính quá tải thì chuyển sang model dự phòng. */
-async function requestGemini(body, deps = {}) {
+async function requestGemini(body, deps = {}, { retries, timeoutMs } = {}) {
   if (!env.GEMINI_API_KEY) {
     throw new AppError('Thiếu GEMINI_API_KEY trong .env', 500, 'GEMINI_NOT_CONFIGURED');
   }
@@ -62,7 +62,7 @@ async function requestGemini(body, deps = {}) {
 
   let lastError;
   for (const { name, retries } of models) {
-    const result = await callModel(name, body, retries, sleep);
+    const result = await callModel(name, body, retries, sleep, timeoutMs);
     if (result.data) {
       if (name !== env.GEMINI_MODEL) logger.warn({ model: name }, 'Gemini: đã dùng model dự phòng');
       return result.data;
@@ -103,13 +103,13 @@ const baseBody = ({ system, prompt, generationConfig }) => {
  * @param {{sleep?:Function}} deps chỉ để test
  */
 export async function generateText(
-  { system, prompt, temperature = 0.2, maxOutputTokens = 2048, thinkingBudget },
+  { system, prompt, temperature = 0.2, maxOutputTokens = 2048, thinkingBudget, retries, timeoutMs },
   deps = {},
 ) {
   const generationConfig = { temperature, maxOutputTokens };
   if (thinkingBudget !== undefined) generationConfig.thinkingConfig = { thinkingBudget };
 
-  const data = await requestGemini(baseBody({ system, prompt, generationConfig }), deps);
+  const data = await requestGemini(baseBody({ system, prompt, generationConfig }), deps, { retries, timeoutMs });
   return extractText(data);
 }
 
