@@ -1,0 +1,26 @@
+/* Bỏ chữ xanh gạch dưới mặc định của link */
+a {
+  text-decoration: none;
+}
+
+/* Link chưa có class (Quay lại, Ôn ngay, Làm quiz, Mở đoạn này...) hiển thị như nút */
+a:where(:not([class]), [class=''], [class='active'], .doc-download):where(:not(.lp-links a, .side-tip a)) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin: 2px 4px 2px 0;
+  padding: 4px 14px;
+  border: 2px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.9rem var(--sans);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+a:where(:not([class]), [class=''], [class='active'], .doc-download):where(:not(.lp-links a, .side-tip a)):hover {
+  border-color: var(--ink);
+  background: var(--tint);
+}

@@ -54,15 +54,15 @@ async function requestGemini(body, deps = {}, { retries, timeoutMs } = {}) {
   }
   const sleep = deps.sleep ?? defaultSleep;
 
-  const models = [{ name: env.GEMINI_MODEL, retries: MAX_RETRIES }];
+  const models = [{ name: env.GEMINI_MODEL, retries: retries ?? MAX_RETRIES }];
   const fallback = env.GEMINI_FALLBACK_MODEL;
   if (fallback && fallback !== env.GEMINI_MODEL) {
-    models.push({ name: fallback, retries: FALLBACK_RETRIES });
+    models.push({ name: fallback, retries: Math.min(retries ?? FALLBACK_RETRIES, FALLBACK_RETRIES) });
   }
 
   let lastError;
-  for (const { name, retries } of models) {
-    const result = await callModel(name, body, retries, sleep, timeoutMs);
+  for (const { name, retries: attempts } of models) {
+    const result = await callModel(name, body, attempts, sleep, timeoutMs);
     if (result.data) {
       if (name !== env.GEMINI_MODEL) logger.warn({ model: name }, 'Gemini: đã dùng model dự phòng');
       return result.data;
